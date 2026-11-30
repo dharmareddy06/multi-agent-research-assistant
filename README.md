@@ -2,8 +2,6 @@
 
 ResearchPilot AI is being built to turn a complex question into a research report whose findings can be traced to their sources. The planned system uses a supervisor and seven specialized agents to plan, research, analyze, fact-check, write and review.
 
-The full design is in [blueprint.md](blueprint.md).
-
 ## Status
 
 **Phase 3 of 6 is complete.** A planner splits your question into tasks, parallel researchers collect sources for each one, and a supervisor coordinates them. Fact checking and reports are not built yet.
@@ -147,7 +145,6 @@ frontend/src/
   types/
 evaluation/      Question set and baseline comparison
 infrastructure/  Database setup
-blueprint.md     Full design
 ```
 
 ## Checks
