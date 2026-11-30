@@ -1,0 +1,103 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { api } from "@/services/api";
+import type { Depth } from "@/types/api";
+
+const DEPTHS: { value: Depth; label: string; help: string }[] = [
+  { value: "quick", label: "Quick", help: "A few searches and a concise synthesis" },
+  { value: "standard", label: "Standard", help: "Several research tasks with source verification" },
+  { value: "comprehensive", label: "Comprehensive", help: "Deeper investigation, more evidence and review" },
+];
+
+export function Composer({ onSaved }: { onSaved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? "").trim();
+    const from = text("from") || null;
+    const to = text("to") || null;
+    if (text("query").length < 10) {
+      setMessage({ text: "Write a question of at least 10 characters.", error: true });
+      return;
+    }
+    if (from && to && from > to) {
+      setMessage({ text: "The start date must be before the end date.", error: true });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api.create({
+        query: text("query"),
+        research_depth: text("depth") as Depth,
+        source_limit: Number(text("limit")),
+        time_range: from || to ? { from, to } : null,
+      });
+      form.reset();
+      setMessage({ text: "Question saved.", error: false });
+      onSaved();
+    } catch (error) {
+      setMessage({ text: (error as Error).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="composer" onSubmit={submit}>
+      <h1>
+        <label htmlFor="query">What do you need evidence on?</label>
+      </h1>
+      <textarea
+        id="query"
+        name="query"
+        required
+        maxLength={4000}
+        placeholder="How is generative AI changing software engineering jobs in India?"
+      />
+      <div className="fields">
+        <fieldset>
+          <legend>Research depth</legend>
+          <div className="depth">
+            {DEPTHS.map((d) => (
+              <label key={d.value}>
+                <input type="radio" name="depth" value={d.value} defaultChecked={d.value === "standard"} />
+                <span>
+                  <strong>{d.label}</strong>. {d.help}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="row">
+          <label>
+            Maximum sources
+            <input type="number" name="limit" min={1} max={50} defaultValue={15} required />
+          </label>
+          <label>
+            Published after
+            <input type="date" name="from" />
+          </label>
+          <label>
+            Published before
+            <input type="date" name="to" />
+          </label>
+        </div>
+      </div>
+      <div className="actions">
+        <button className="primary" disabled={busy}>
+          {busy ? "Saving…" : "Save question"}
+        </button>
+        <span className="muted">Saved as a draft. Open it to find web sources.</span>
+      </div>
+      <p className={message?.error ? "alert" : undefined} role="status">
+        {message?.text}
+      </p>
+    </form>
+  );
+}

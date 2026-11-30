@@ -1,0 +1,48 @@
+import uuid
+from datetime import date, datetime
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+
+class TimeRange(BaseModel):
+    from_: date | None = Field(None, alias="from")
+    to: date | None = None
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.from_ and self.to and self.from_ > self.to:
+            raise ValueError("time_range.from must not be after time_range.to")
+        return self
+
+
+class ResearchConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    research_depth: Literal["quick", "standard", "comprehensive"] = "standard"
+    source_limit: int = Field(15, ge=1, le=50)
+    source_types: list[str] = Field(default_factory=list, max_length=20)
+    time_range: TimeRange | None = None
+
+
+class ResearchCreate(ResearchConfig):
+    # NUL cannot be stored in PostgreSQL text columns.
+    query: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=10, max_length=4000, pattern=r"^[^\x00]*$"
+        ),
+    ]
+
+
+class ResearchOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    query: str
+    config: dict
+    status: str
+    created_at: datetime
