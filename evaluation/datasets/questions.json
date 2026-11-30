@@ -1,0 +1,12 @@
+[
+  {"id": "q01", "depth": "standard", "query": "How is generative AI changing software engineering jobs in India?", "expected_topics": [["employment", "hiring", "jobs"], ["skills", "upskilling"], ["salary", "wages"], ["risk", "displacement", "layoff"]]},
+  {"id": "q02", "depth": "standard", "query": "Compare the adoption of AI coding assistants in Indian startups and large IT service companies.", "expected_topics": [["startup"], ["it services", "tcs", "infosys", "wipro"], ["adoption"], ["productivity"]]},
+  {"id": "q03", "depth": "quick", "query": "What evidence is there that AI coding assistants improve developer productivity?", "expected_topics": [["randomized", "controlled", "experiment", "trial"], ["survey"], ["quality", "bugs", "defects"]]},
+  {"id": "q04", "depth": "standard", "query": "What are the main barriers to electric vehicle adoption in India?", "expected_topics": [["charging"], ["price", "cost"], ["battery", "range"], ["subsidy", "policy", "fame"]]},
+  {"id": "q05", "depth": "standard", "query": "How has UPI affected cash usage and small merchants in India?", "expected_topics": [["cash"], ["merchant", "small business"], ["transaction volume", "transactions"], ["fraud", "risk"]]},
+  {"id": "q06", "depth": "comprehensive", "query": "How effective are microplastic regulations in the European Union?", "expected_topics": [["reach"], ["enforcement", "compliance"], ["health"], ["cosmetics", "textile"]]},
+  {"id": "q07", "depth": "quick", "query": "Is four-day work week productivity supported by evidence?", "expected_topics": [["pilot", "trial"], ["productivity"], ["limitation", "criticism", "bias"]]},
+  {"id": "q08", "depth": "standard", "query": "What are the benefits and risks of small modular nuclear reactors?", "expected_topics": [["cost"], ["safety"], ["waste"], ["timeline", "deployment"]]},
+  {"id": "q09", "depth": "standard", "query": "How is climate change affecting wheat yields in South Asia?", "expected_topics": [["heat", "temperature"], ["yield"], ["adaptation", "varieties"], ["india", "pakistan"]]},
+  {"id": "q10", "depth": "quick", "query": "How do retrieval-augmented generation systems reduce hallucinations, and where do they fail?", "expected_topics": [["retrieval"], ["hallucination"], ["evaluation", "benchmark"]]}
+]

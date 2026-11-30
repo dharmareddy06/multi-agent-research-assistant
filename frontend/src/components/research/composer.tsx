@@ -76,7 +76,7 @@ export function Composer({ onSaved }: { onSaved: () => void }) {
         </fieldset>
         <div className="row">
           <label>
-            Maximum sources
+            New sources per run
             <input type="number" name="limit" min={1} max={50} defaultValue={15} required />
           </label>
           <label>
@@ -93,7 +93,7 @@ export function Composer({ onSaved }: { onSaved: () => void }) {
         <button className="primary" disabled={busy}>
           {busy ? "Saving…" : "Save question"}
         </button>
-        <span className="muted">Saved as a draft. Open it to find web sources.</span>
+        <span className="muted">Saved as a draft. Open it to start research.</span>
       </div>
       <p className={message?.error ? "alert" : undefined} role="status">
         {message?.text}

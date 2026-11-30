@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -7,13 +8,16 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.api import research, sources, system
+from app.api import agents, research, sources, system
 from app.core.config import Settings, get_settings
 from app.database.session import make_engine
 from app.llm.base import LLMProvider
 from app.llm.factory import make_provider
+from app.services.runner import ResearchRunner
 from app.tools.base import SearchProvider
 from app.tools.tavily import TavilyProvider
+
+log = logging.getLogger(__name__)
 
 
 def create_app(
@@ -29,8 +33,15 @@ def create_app(
         app.state.sessions = async_sessionmaker(app.state.engine, expire_on_commit=False)
         app.state.llm = llm or make_provider(settings)
         app.state.search = search or TavilyProvider(settings)
-        app.state.collecting = set()
+        app.state.runner = ResearchRunner(
+            app.state.sessions, app.state.llm, app.state.search
+        )
+        try:
+            await app.state.runner.recover()
+        except (DBAPIError, OSError):
+            log.warning("database unavailable at startup")
         yield
+        await app.state.runner.stop()
         await app.state.search.close()
         await app.state.llm.close()
         await app.state.engine.dispose()
@@ -66,6 +77,7 @@ def create_app(
         )
 
     app.include_router(research.router)
+    app.include_router(agents.router)
     app.include_router(sources.router)
     app.include_router(system.router)
     return app

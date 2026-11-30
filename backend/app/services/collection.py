@@ -1,8 +1,9 @@
 import asyncio
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
+from sqlalchemy import func
 from sqlalchemy import select as sql_select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -10,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.database.models import DEFAULT_USER_ID, ResearchProject, Source
 from app.research.source_manager import MIN_TEXT, clean_text, content_hash, select
 from app.schemas.research import TimeRange
-from app.tools.base import Extraction, SearchError, SearchProvider
+from app.tools.base import Extraction, SearchError, SearchProvider, Topic
 
+MAX_PAGES_PER_TASK = 10
 CACHE_AGE = timedelta(hours=24)
 DEPTH_CAP = {"quick": 5, "standard": 15, "comprehensive": 50}
 
@@ -24,13 +26,39 @@ class CollectionResult:
     duplicates: int = 0
     failed: list[dict[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # Canonical URLs relevant to the query, whether saved now, earlier or by another task.
+    pages: list[str] = field(default_factory=list)
+
+    def public(self) -> dict:
+        return {k: v for k, v in asdict(self).items() if k != "pages"}
+
+
+def run_limit(config: dict) -> int:
+    return min(config["source_limit"], DEPTH_CAP[config["research_depth"]])
+
+
+async def source_room(sessions: async_sessionmaker[AsyncSession], project: ResearchProject) -> int:
+    async with sessions() as session:
+        saved = await session.scalar(
+            sql_select(func.count()).select_from(Source).where(Source.project_id == project.id)
+        )
+    return max(run_limit(project.config) - saved, 0)
 
 
 async def collect_sources(
     sessions: async_sessionmaker[AsyncSession],
     search: SearchProvider,
     project: ResearchProject,
+    *,
+    query: str | None = None,
+    topics: tuple[Topic, ...] | None = None,
+    limit: int | None = None,
+    claimed: set[str] | None = None,
 ) -> CollectionResult:
+    """With no options, searches the question itself: the single-agent baseline.
+
+    `claimed` is shared by parallel tasks so that no page is fetched twice.
+    """
     config = project.config
     depth = config["research_depth"]
     time_range = TimeRange.model_validate(config.get("time_range") or {})
@@ -42,18 +70,18 @@ async def collect_sources(
                 sql_select(Source.canonical_url).where(Source.project_id == project.id)
             )
         )
-    room = min(config["source_limit"], DEPTH_CAP[depth]) - len(known)
-    if room <= 0:
+    room = await source_room(sessions, project) if limit is None else limit
+    if room <= 0 and limit is None:
         result.warnings.append("This question already has its maximum number of sources.")
         return result
 
     # No database connection is held during network calls.
-    topics = ("general",) if depth == "quick" else ("general", "news")
+    topics = topics or (("general",) if depth == "quick" else ("general", "news"))
     # Ask for spares: some pages will be duplicates or fail to extract.
     outcomes = await asyncio.gather(
         *(
             search.search(
-                project.query, topic=t, limit=20, start=time_range.from_, end=time_range.to
+                query or project.query, topic=t, limit=20, start=time_range.from_, end=time_range.to
             )
             for t in topics
         ),
@@ -73,13 +101,21 @@ async def collect_sources(
         raise errors[0]
     result.found = len(hits)
 
-    candidates = select(
+    ranked = select(
         hits,
-        known=known,
+        known=set(),
         allowed_types=set(config.get("source_types") or []),
         start=time_range.from_,
         end=time_range.to,
-    )[:room]
+    )
+    claimed = set() if claimed is None else claimed
+    fresh = [c for c in ranked if c.canonical not in known and c.canonical not in claimed][:room]
+    claimed.update(c.canonical for c in fresh)  # no await since the check above
+    chosen = {c.canonical for c in fresh}
+    result.pages = [
+        c.canonical for c in ranked[:MAX_PAGES_PER_TASK] if c.canonical not in chosen
+    ] + sorted(chosen)
+    candidates = fresh
 
     async with sessions() as session:
         cached = {

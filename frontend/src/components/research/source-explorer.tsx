@@ -2,40 +2,54 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
+import { Activity } from "@/components/agents/activity";
 import { SourceItem } from "@/components/research/source-item";
+import { useEvents } from "@/hooks/use-events";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/services/api";
-import type { CollectionResult } from "@/types/api";
+import type { ResearchProject } from "@/types/api";
 
-function count(n: number, noun: string) {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
-}
+const STATUS: Record<string, string> = {
+  researched: "Research finished. The sources are ready.",
+  cancelled: "Research was cancelled. Sources already saved are kept.",
+};
 
-function summary(r: CollectionResult) {
-  const parts = [`Saved ${count(r.saved, "new source")} from ${count(r.found, "search result")}.`];
-  if (r.reused) parts.push(`${count(r.reused, "page")} reused from the last 24 hours.`);
-  if (r.duplicates) parts.push(`${count(r.duplicates, "duplicate")} skipped.`);
-  return parts.join(" ");
+/** Upper bound, before retries: two searches per task, then page extraction. */
+function maxCredits({ research_depth, source_limit }: ResearchProject["config"]) {
+  const [most, cap] = { quick: [3, 5], standard: [5, 15], comprehensive: [8, 50] }[research_depth];
+  const sources = Math.min(source_limit, cap);
+  const tasks = Math.min(most, source_limit);
+  // Each task's pages are billed in separate groups of five.
+  return tasks * 2 + tasks + Math.floor(sources / 5);
 }
 
 export function SourceExplorer({ id }: { id: string }) {
   const project = useResource(useCallback((s: AbortSignal) => api.project(id, s), [id]));
+  const activity = useResource(useCallback((s: AbortSignal) => api.activity(id, s), [id]));
   const sources = useResource(useCallback((s: AbortSignal) => api.sources(id, s), [id]));
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<CollectionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function collect() {
+  const { reload: reloadActivity } = activity;
+  const { reload: reloadSources } = sources;
+  const refresh = useCallback(() => {
+    reloadActivity();
+    reloadSources();
+  }, [reloadActivity, reloadSources]);
+  const status = activity.data?.status;
+  const running = status === "running";
+  useEvents(api.eventsUrl(id), running, refresh);
+
+  async function act(action: (id: string) => Promise<unknown>) {
     setBusy(true);
     setError(null);
-    setResult(null);
     try {
-      setResult(await api.collect(id));
+      await action(id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
-      sources.reload();
+      refresh();
     }
   }
 
@@ -56,44 +70,41 @@ export function SourceExplorer({ id }: { id: string }) {
         {project.data && (
           <>
             <div className="actions">
-              <button className="primary" onClick={collect} disabled={busy}>
-                {busy ? "Finding sources…" : "Find sources"}
-              </button>
-              <span className="muted">
-                Sends this question to Tavily and uses up to{" "}
-                {project.data.config.research_depth === "quick"
-                  ? 2
-                  : 2 +
-                    Math.ceil(
-                      Math.min(
-                        project.data.config.source_limit,
-                        project.data.config.research_depth === "standard" ? 15 : 50,
-                      ) / 5,
-                    )}{" "}
-                search credits, before retries.
-              </span>
+              {running ? (
+                <button className="primary" onClick={() => act(api.cancel)} disabled={busy}>
+                  Cancel research
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  onClick={() => act(api.start)}
+                  disabled={busy || !activity.data}
+                >
+                  {status && status !== "draft" ? "Run research again" : "Start research"}
+                </button>
+              )}
+              {!running && (
+                <span className="muted">
+                  Sends this question to Groq and the planned searches to Tavily. Uses up to{" "}
+                  {maxCredits(project.data.config)} Tavily credits, before retries.
+                </span>
+              )}
             </div>
             <div role="status">
-              {result && <p>{summary(result)}</p>}
-              {result?.warnings.map((w) => (
-                <p className="alert" key={w}>
-                  {w}
-                </p>
-              ))}
+              {running && <p>Research is running.</p>}
+              {status && STATUS[status] && <p>{STATUS[status]}</p>}
+              {activity.data?.error && <p className="alert">{activity.data.error}</p>}
               {error && <p className="alert">{error}</p>}
+              {activity.error && (
+                <p className="alert">
+                  {activity.error}{" "}
+                  <button className="plain" onClick={refresh}>
+                    Try again
+                  </button>
+                </p>
+              )}
             </div>
-            {result && result.failed.length > 0 && (
-              <details className="failed">
-                <summary>{count(result.failed.length, "page")} not saved</summary>
-                <ul>
-                  {result.failed.map((f) => (
-                    <li key={f.url}>
-                      {f.url}: {f.reason}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
+            {activity.data && <Activity data={activity.data} />}
             <section className="sources">
               <h2>Sources{sources.data ? ` (${sources.data.length})` : ""}</h2>
               {sources.error ? (
@@ -106,7 +117,9 @@ export function SourceExplorer({ id }: { id: string }) {
               ) : !sources.data ? (
                 <p className="muted">Loading…</p>
               ) : sources.data.length === 0 ? (
-                <p className="muted">No sources yet. Find sources to start collecting them.</p>
+                <p className="muted">
+                  {running ? "None saved yet." : "No sources yet. Start research to find them."}
+                </p>
               ) : (
                 <ul>
                   {sources.data.map((s) => (

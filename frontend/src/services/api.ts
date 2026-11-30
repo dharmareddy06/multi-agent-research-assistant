@@ -1,5 +1,5 @@
 import type {
-  CollectionResult,
+  Activity,
   LLMTest,
   ResearchCreate,
   ResearchProject,
@@ -47,7 +47,12 @@ export const api = {
     request<Source[]>(`/api/research/${encodeURIComponent(id)}/sources`, { signal }),
   source: (id: string, sourceId: string) =>
     request<SourceDetail>(`/api/research/${encodeURIComponent(id)}/sources/${sourceId}`),
-  collect: (id: string) =>
-    request<CollectionResult>(`/api/research/${encodeURIComponent(id)}/collect`, { method: "POST" }),
+  activity: (id: string, signal?: AbortSignal) =>
+    request<Activity>(`/api/research/${encodeURIComponent(id)}/agents`, { signal }),
+  start: (id: string) =>
+    request<ResearchProject>(`/api/research/${encodeURIComponent(id)}/start`, { method: "POST" }),
+  cancel: (id: string) =>
+    request<ResearchProject>(`/api/research/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  eventsUrl: (id: string) => `${BASE}/api/research/${encodeURIComponent(id)}/events`,
   testLLM: () => request<LLMTest>("/api/system/llm-test", { method: "POST" }),
 };

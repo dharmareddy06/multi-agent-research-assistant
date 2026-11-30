@@ -45,9 +45,14 @@ def search():
 
 
 @pytest.fixture
-async def app(migrated, search):
+def llm():
+    return FakeProvider()
+
+
+@pytest.fixture
+async def app(migrated, search, llm):
     url = Settings().test_database_url
-    app = create_app(Settings(database_url=url), FakeProvider(), search)
+    app = create_app(Settings(database_url=url), llm, search)
     async with app.router.lifespan_context(app):
         async with app.state.engine.begin() as connection:
             await connection.execute(text("TRUNCATE research_projects CASCADE"))

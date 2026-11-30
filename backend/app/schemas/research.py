@@ -45,4 +45,7 @@ class ResearchOut(BaseModel):
     query: str
     config: dict
     status: str
+    error: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
     created_at: datetime

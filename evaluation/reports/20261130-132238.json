@@ -1,0 +1,49 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "results": [
+    {
+      "question": "q01",
+      "mode": "baseline",
+      "error": null,
+      "sources": 14,
+      "publishers": 14,
+      "high_authority": 1,
+      "low_authority": 0,
+      "topics_covered": "4/4",
+      "tasks": [],
+      "tasks_completed": 0,
+      "sources_per_task": [],
+      "searches": 2,
+      "pages_extracted": 14,
+      "tokens": 0,
+      "seconds": 5.4
+    },
+    {
+      "question": "q01",
+      "mode": "parallel",
+      "error": null,
+      "sources": 13,
+      "publishers": 13,
+      "high_authority": 2,
+      "low_authority": 0,
+      "topics_covered": "4/4",
+      "tasks": [
+        "generative AI tools impact on software engineering tasks India",
+        "required skills for software engineers generative AI India training programs",
+        "regional differences impact of generative AI on software engineering jobs India",
+        "software engineer hiring demand salary trends India generative AI adoption"
+      ],
+      "tasks_completed": 4,
+      "sources_per_task": [
+        3,
+        3,
+        3,
+        4
+      ],
+      "searches": 6,
+      "pages_extracted": 13,
+      "tokens": 1287,
+      "seconds": 11.8
+    }
+  ]
+}

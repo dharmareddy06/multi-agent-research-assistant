@@ -41,11 +41,46 @@ export type Source = {
 
 export type SourceDetail = Source & { extracted_text: string };
 
-export type CollectionResult = {
+export type Task = {
+  id: string;
+  key: string;
+  task_name: string;
+  question: string;
+  search_query: string;
+  priority: string;
+  depends_on: string[];
+  status: string;
+  error: string | null;
+  sources: number;
+};
+
+export type CollectionOutput = {
   found: number;
   saved: number;
   reused: number;
   duplicates: number;
   failed: { url: string; reason: string }[];
   warnings: string[];
+};
+
+export type AgentRun = {
+  id: string;
+  task_id: string | null;
+  agent_name: string;
+  status: string;
+  output: CollectionOutput | Record<string, unknown> | null;
+  error: string | null;
+  tokens_used: number;
+  execution_time: number | null;
+};
+
+export type Activity = {
+  status: string;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  tasks_completed: number;
+  tasks_total: number | null;
+  tasks: Task[];
+  runs: AgentRun[];
 };

@@ -1,17 +1,15 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
 from app.database.models import ResearchProject, Source
 from app.database.session import get_session
-from app.schemas.source import CollectionOut, SourceDetail, SourceOut
-from app.services.collection import collect_sources
+from app.schemas.source import SourceDetail, SourceOut
 from app.services.research import get_project
-from app.tools.base import SearchError
 
 router = APIRouter(prefix="/api/research/{project_id}", tags=["sources"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -46,21 +44,3 @@ async def detail(source_id: uuid.UUID, project: Project, session: Session):
     if source is None:
         raise HTTPException(404, "Source not found.")
     return source
-
-
-@router.post("/collect", response_model=CollectionOut)
-async def collect(project_id: uuid.UUID, request: Request):
-    """Searches and extracts now. Phase 3 moves this into the research workflow."""
-    state = request.app.state
-    async with state.sessions() as session:
-        project = await owned_project(project_id, session)
-    # The API is one process until Phase 6, so a set is enough.
-    if project_id in state.collecting:
-        raise HTTPException(409, "Sources are already being collected for this question.")
-    state.collecting.add(project_id)
-    try:
-        return await collect_sources(state.sessions, state.search, project)
-    except SearchError as exc:
-        raise HTTPException(503, str(exc)) from exc
-    finally:
-        state.collecting.discard(project_id)

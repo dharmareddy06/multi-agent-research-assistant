@@ -1,11 +1,12 @@
-import asyncio
 import uuid
 from datetime import date
 
 import pytest
 from sqlalchemy import text
 
+from app.database.models import ResearchProject
 from app.research.source_manager import canonicalize, classify, select
+from app.services.collection import collect_sources
 from app.tools.base import SearchError
 from tests.fakes import hit
 
@@ -17,9 +18,10 @@ async def project(client, **config):
 
 
 async def collect(client, pid):
-    response = await client.post(f"/api/research/{pid}/collect")
-    assert response.status_code == 200, response.text
-    return response.json()
+    state = client._transport.app.state
+    async with state.sessions() as session:
+        project = await session.get(ResearchProject, uuid.UUID(pid))
+    return (await collect_sources(state.sessions, state.search, project)).public()
 
 
 async def sources(client, pid):
@@ -170,21 +172,8 @@ async def test_one_failed_search_is_a_warning(client, search):
 async def test_all_searches_failing_is_an_error(client, search):
     search.hits = {"general": SearchError("limit"), "news": SearchError("limit")}
     pid = await project(client)
-    response = await client.post(f"/api/research/{pid}/collect")
-    assert response.status_code == 503 and response.json()["detail"] == "limit"
-    search.hits = {"general": [], "news": []}
-    assert (await collect(client, pid))["found"] == 0  # the lock was released
-
-
-async def test_concurrent_collection_is_refused(client, search):
-    search.gate = asyncio.Event()
-    pid = await project(client)
-    first = asyncio.create_task(client.post(f"/api/research/{pid}/collect"))
-    while not search.searched:
-        await asyncio.sleep(0.01)
-    assert (await client.post(f"/api/research/{pid}/collect")).status_code == 409
-    search.gate.set()
-    assert (await first).status_code == 200
+    with pytest.raises(SearchError, match="limit"):
+        await collect(client, pid)
 
 
 async def test_hostile_text_is_stored_safely(client, search):
@@ -204,4 +193,3 @@ async def test_sources_are_scoped_to_their_project(client, search):
     [source] = await sources(client, mine)
     assert await sources(client, other) == []
     assert (await client.get(f"/api/research/{other}/sources/{source['id']}")).status_code == 404
-    assert (await client.post(f"/api/research/{uuid.uuid4()}/collect")).status_code == 404

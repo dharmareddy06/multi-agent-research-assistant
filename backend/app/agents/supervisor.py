@@ -1,0 +1,42 @@
+"""Deterministic routing. Reads state, never writes it."""
+
+from app.graph.state import ResearchState
+
+DONE = ("completed", "failed", "skipped")
+
+
+def ready_tasks(tasks: list[dict], results: dict[str, dict]) -> list[dict]:
+    """Unfinished tasks whose dependencies all completed."""
+    return [
+        t
+        for t in tasks
+        if t["key"] not in results
+        and all(results.get(d, {}).get("status") == "completed" for d in t["depends_on"])
+    ]
+
+
+def blocked_tasks(tasks: list[dict], results: dict[str, dict]) -> list[dict]:
+    """Unfinished tasks that can never run, including through a chain of dependencies."""
+    bad = {key for key, r in results.items() if r["status"] in ("failed", "skipped")}
+    blocked: dict[str, dict] = {}
+    changed = True
+    while changed:
+        changed = False
+        for t in tasks:
+            if t["key"] not in results and t["key"] not in blocked and bad & set(t["depends_on"]):
+                blocked[t["key"]] = t
+                bad.add(t["key"])
+                changed = True
+    return list(blocked.values())
+
+
+def supervisor(state: ResearchState) -> str:
+    stages = state["stage_status"]
+    for stage in ("planner", "researchers"):
+        status = stages.get(stage, "pending")
+        if status == "failed":
+            return "finish"
+        if status == "pending":
+            return stage
+    # Phase 4 adds the analyst and fact checker here, Phase 5 the writer and reviewer.
+    return "finish"

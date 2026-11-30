@@ -29,19 +29,3 @@ class SourceOut(BaseModel):
 
 class SourceDetail(SourceOut):
     extracted_text: str
-
-
-class CollectionFailure(BaseModel):
-    url: str
-    reason: str
-
-
-class CollectionOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    found: int
-    saved: int
-    reused: int
-    duplicates: int
-    failed: list[CollectionFailure]
-    warnings: list[str]
