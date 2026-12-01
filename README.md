@@ -4,15 +4,15 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 
 ## Status
 
-**Phase 3 of 6 is complete.** A planner splits your question into tasks, parallel researchers collect sources for each one, and a supervisor coordinates them. Fact checking and reports are not built yet.
+**Phase 4 of 6 is complete.** Agents plan the research, search the web and your documents, extract claims, and check each claim against exact passages from saved sources. Reports are not written yet.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1. Foundation | API, database, language model connection, web interface | Done |
 | 2. Web research | Search, page extraction, source metadata | Done |
 | 3. Agent orchestration | Planner, parallel researchers, supervisor | Done |
-| 4. Evidence intelligence | Documents, retrieval, claims, fact checking | Next |
-| 5. Report generation | Report writer, reviewer, quality checks | Planned |
+| 4. Evidence intelligence | Documents, retrieval, claims, fact checking | Done |
+| 5. Report generation | Report writer, reviewer, quality checks | Next |
 | 6. Production | Recovery, login, evaluation, deployment | Planned |
 
 > **Run it on localhost only.** There is no login yet, and the default database password is for local development.
@@ -22,6 +22,10 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 - Save questions with a research depth, source limit and date range.
 - Plan research tasks with Groq, including dependencies between tasks.
 - Run up to three web researchers in parallel. A failed task skips only the tasks that depend on it.
+- Upload PDF, DOCX, TXT and MD files, and research them alone or together with the web.
+- Search all sources by meaning and by keyword, and rerank the results with models that run on your computer.
+- Extract claims, each with a quote that must exist word for word in a saved source.
+- Check every claim against all collected sources, and search again for questions left without support.
 - Watch progress live, cancel a run, or run it again. Events are saved and replayed after a reconnect.
 - Search the web and news with Tavily, and extract the text of each page.
 - Recognize duplicates by URL or identical text.
@@ -39,10 +43,12 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 | Backend | Python 3.13, FastAPI, SQLAlchemy, Alembic |
 | Database | PostgreSQL 18 with pgvector, in Docker |
 | Orchestration | LangGraph |
+| Retrieval | Sentence Transformers (MiniLM embeddings and cross-encoder), run locally |
+| Document parsing | PyMuPDF, python-docx |
 | Language model | Groq (`openai/gpt-oss-120b` by default) |
 | Web search | Tavily |
 
-Document retrieval, Redis and Langfuse belong to later phases.
+Redis and Langfuse belong to later phases.
 
 ## Setup
 
@@ -97,10 +103,12 @@ Set these in `.env`. [.env.example](.env.example) lists them all.
 | `GROQ_MODEL` | Groq model to use. It must support strict structured output |
 | `TAVILY_API_KEY` | Web search access. Without it, nothing is sent to Tavily |
 | `LLM_PROVIDER` | `groq`, or `fake` for canned answers without a key |
+| `GROQ_TOKENS_PER_MINUTE` | Your Groq limit. The app waits to stay under it |
+| `RUN_TOKEN_BUDGET` | Most tokens one research run may use |
 | `DATABASE_URL` | PostgreSQL connection |
 | `TEST_DATABASE_URL` | Database for tests. Its name must end in `_test` |
 
-Starting research sends your question to Groq and the planned searches to Tavily, and uses your quota with both.
+Starting research sends your question to Groq and the planned searches to Tavily, and uses your quota with both. Passages from sources **and uploaded documents** are sent to Groq for analysis. Embedding and reranking happen on your computer.
 
 ## API
 
@@ -117,6 +125,10 @@ With the backend running, interactive documentation is at http://localhost:8000/
 | GET | `/api/research/{id}/agents` | Tasks and agent activity |
 | GET | `/api/research/{id}/sources` | List sources |
 | GET | `/api/research/{id}/sources/{source_id}` | Get a source with its full text |
+| GET | `/api/research/{id}/evidence` | Claims with their exact passages |
+| POST | `/api/documents/upload` | Upload a document |
+| GET | `/api/documents` | List documents |
+| DELETE | `/api/documents/{id}` | Delete a document no question uses |
 | GET | `/api/system/status` | Check connections |
 | POST | `/api/system/llm-test` | Make one small language model call |
 
@@ -125,16 +137,17 @@ With the backend running, interactive documentation is at http://localhost:8000/
 ```text
 backend/
   app/
-    agents/      Planner and supervisor
+    agents/      Planner, analyst, fact checker and supervisor
     api/         HTTP endpoints
     core/        Settings
     database/    Models and sessions
     graph/       LangGraph workflow, including the researchers
     llm/         Language model providers
     research/    Source matching, classification and ranking
+    retrieval/   Chunking, embeddings and hybrid search
     schemas/     Request and response formats
     services/    Application logic
-    tools/       Web search provider
+    tools/       Web search provider and document parser
   migrations/    Database migrations
   tests/
 frontend/src/
@@ -158,6 +171,21 @@ npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
+## How claims are judged
+
+The language model proposes quotes and stances. Code decides the status:
+
+| Status | Meaning |
+|---|---|
+| Verified | Two or more independent sources support it, not counting community or social sites |
+| Partly supported | Only one independent source supports it, or only community sources do |
+| Needs revision | The claim is broader than its evidence, or states a number its passages do not |
+| Sources disagree | A passage contradicts it |
+| Unsupported | No passage supports it |
+| Not checked | The check did not finish |
+
+A quote that is not in the stored source is discarded. Verified does not mean true: sources can share an error or copy each other, and the model can misjudge a passage.
+
 ## Evaluation
 
 [evaluation/run.py](evaluation/run.py) compares one plain search with the planned, parallel workflow. **It makes real Groq and Tavily calls.** It writes to the test database, so do not run the tests at the same time.
@@ -166,11 +194,23 @@ npm --prefix frontend run build
 uv run --directory backend python ../evaluation/run.py --questions q01
 ```
 
-Run the backend tests or migrations on the test database once before the first evaluation. The measures are simple (source counts, publishers, keyword coverage) and do not judge accuracy. One question has been measured so far, which is too few to say whether the workflow beats the baseline.
+Run the backend tests or migrations on the test database once before the first evaluation. Two more evaluations measure single parts:
+
+```powershell
+uv run --directory backend python ../evaluation/retrieval/run.py      # local, free
+uv run --directory backend python ../evaluation/agents/fact_check.py  # real Groq calls
+```
+
+Both use small sets of invented passages, and the relevance threshold was tuned on the first, so their high scores do not predict results on real pages. The measures of the workflow comparison are simple (source counts, publishers, keyword coverage) and do not judge accuracy. One question has been measured so far, which is too few to say whether the workflow beats the baseline.
 
 ## Known limits
 
-- Researchers search and extract without a language model. Judging evidence starts in Phase 4.
+- A standard run can take 10 to 15 minutes at 8,000 Groq tokens per minute, and uses about 40,000 tokens.
+- The first run downloads about 200 MB of models. Indexing many pages can take several minutes on a small computer.
+- Scanned PDFs have no text and need OCR first. DOCX files have no page numbers.
+- The same claim can appear under more than one task.
+- Sources that copy one another count as independent if their publishers differ.
+- Text saved before Phase 4 was not cleaned, so old pages can be noisier.
 - A dependent task waits for its prerequisite but does not read its findings yet.
 - Research runs inside the API process. If the API stops, the run is marked failed and must be started again.
 - Running again replaces the previous plan and activity, keeps the saved sources, and can add new ones up to the limit.
@@ -183,4 +223,4 @@ Run the backend tests or migrations on the test database once before the first e
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). PyMuPDF, used to read PDFs, is licensed separately under the GNU AGPL or a commercial license.

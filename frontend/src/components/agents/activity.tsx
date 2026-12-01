@@ -9,6 +9,13 @@ const LABEL: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
+const STAGES = [
+  ["indexer", "Index the sources"],
+  ["document_researcher", "Search the documents"],
+  ["analyst", "Analyze the evidence"],
+  ["fact_checker", "Check the claims"],
+] as const;
+
 function count(n: number, noun: string) {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
@@ -54,6 +61,19 @@ function Outcome({ task, run }: { task: Task; run?: AgentRun }) {
 
 export function Activity({ data }: { data: Data }) {
   const planner = data.runs.find((r) => r.agent_name === "planner");
+  const stages = STAGES.map(([agent, label]) => {
+    const runs = data.runs.filter((r) => r.agent_name === agent);
+    const done = runs.filter((r) => r.status === "completed").length;
+    const bad = runs.filter((r) => r.status === "failed").length;
+    const state = runs.some((r) => r.status === "running")
+      ? "running"
+      : bad
+        ? "failed"
+        : runs.some((r) => r.status === "cancelled")
+          ? "cancelled"
+          : "completed";
+    return { agent, label, runs, done, bad, state };
+  }).filter((s) => s.runs.length > 0);
   if (!planner) return null;
   const tokens = data.runs.reduce((n, r) => n + r.tokens_used, 0);
   return (
@@ -73,19 +93,42 @@ export function Activity({ data }: { data: Data }) {
           ) : planner.status === "completed" ? (
             <p className="muted">
               {data.tasks_total !== null && `${count(data.tasks_total, "task")}. `}
-              {count(tokens, "token")}. {seconds(planner)}
+              {count(tokens, "token")} in this run. {seconds(planner)}
             </p>
           ) : null}
         </li>
         {data.tasks.map((t) => (
           <li key={t.id}>
             <div className="task">
-              <h3>{t.task_name}</h3>
+              <h3>
+                {t.task_name}
+                {t.round > 0 && ` (follow-up ${t.round})`}
+              </h3>
               <Status value={t.status} />
             </div>
             <p>{t.question}</p>
             <p className="muted">Searching for: {t.search_query}</p>
-            <Outcome task={t} run={data.runs.find((r) => r.task_id === t.id)} />
+            <Outcome task={t} run={data.runs.find(
+                (r) => r.task_id === t.id && r.agent_name === "web_researcher",
+              )} />
+          </li>
+        ))}
+        {stages.map((s) => (
+          <li key={s.agent}>
+            <div className="task">
+              <h3>{s.label}</h3>
+              <Status value={s.state} />
+            </div>
+            <p className="muted">
+              {count(s.done, "step")} done
+              {s.bad > 0 && `, ${s.bad} failed`}
+              {s.runs.some((r) => r.tokens_used) &&
+                `, ${count(
+                  s.runs.reduce((n, r) => n + r.tokens_used, 0),
+                  "token",
+                )}`}
+              .
+            </p>
           </li>
         ))}
       </ol>

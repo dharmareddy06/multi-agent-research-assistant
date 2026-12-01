@@ -1,3 +1,4 @@
+import json
 import logging
 
 import groq
@@ -11,6 +12,7 @@ from tenacity import (
 
 from app.core.config import Settings
 from app.llm.base import LLMError, LLMResult, LLMTransientError
+from app.llm.pacing import TokenPacer
 from app.llm.schema import strict_schema
 
 log = logging.getLogger(__name__)
@@ -26,6 +28,7 @@ class GroqProvider:
         self.model = settings.groq_model
         self.configured = bool(key)
         self._max_attempts = settings.llm_max_attempts
+        self._pacer = TokenPacer(settings.groq_tokens_per_minute)
         self._max_tokens = settings.llm_max_output_tokens
         self._effort = settings.groq_reasoning_effort
         self._backoff = wait or wait_random_exponential(multiplier=1, max=20)
@@ -41,7 +44,7 @@ class GroqProvider:
         return max(hint or 0.0, self._backoff(retry_state))
 
     async def generate[T: BaseModel](
-        self, *, system: str, prompt: str, schema: type[T]
+        self, *, system: str, prompt: str, schema: type[T], max_tokens: int | None = None
     ) -> LLMResult[T]:
         if self._client is None:
             raise LLMError("No Groq API key. Add GROQ_API_KEY to .env, then restart the API.")
@@ -52,12 +55,16 @@ class GroqProvider:
             reraise=True,
         ):
             with attempt:
-                return await self._call(system, prompt, schema)
+                return await self._call(system, prompt, schema, max_tokens or self._max_tokens)
         raise AssertionError("unreachable")
 
     async def _call[T: BaseModel](
-        self, system: str, prompt: str, schema: type[T]
+        self, system: str, prompt: str, schema: type[T], max_tokens: int
     ) -> LLMResult[T]:
+        json_schema = strict_schema(schema)
+        # Groq counts the prompt and the allowed answer against the limit.
+        size = len(system) + len(prompt) + len(json.dumps(json_schema))
+        entry = await self._pacer.reserve(size // 3 + max_tokens)
         try:
             response = await self._client.chat.completions.create(
                 model=self.model,
@@ -70,18 +77,23 @@ class GroqProvider:
                     "json_schema": {
                         "name": schema.__name__,
                         "strict": True,
-                        "schema": strict_schema(schema),
+                        "schema": json_schema,
                     },
                 },
                 reasoning_effort=self._effort,
-                max_completion_tokens=self._max_tokens,
+                max_completion_tokens=max_tokens,
             )
         except groq.APIStatusError as exc:
+            self._pacer.settle(entry, 0)  # a refused call uses no tokens
             # Provider text can echo the request, so only the status is logged.
             log.warning("groq error status=%s", exc.status_code)
             raise _translate(exc, self.model) from exc
         except groq.APIConnectionError as exc:  # includes timeouts
+            self._pacer.settle(entry, 0)
             raise LLMTransientError("Could not reach Groq.") from exc
+        usage = response.usage
+        if usage:
+            self._pacer.settle(entry, usage.prompt_tokens + usage.completion_tokens)
         if not response.choices:
             raise LLMTransientError("Groq returned an empty answer.")
         choice = response.choices[0]
@@ -91,7 +103,6 @@ class GroqProvider:
             data = schema.model_validate_json(choice.message.content or "")
         except ValidationError as exc:
             raise LLMTransientError("Groq returned data in the wrong format.") from exc
-        usage = response.usage
         return LLMResult(
             data=data,
             model=self.model,

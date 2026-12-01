@@ -8,11 +8,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.api import agents, research, sources, system
+from app.api import agents, documents, evidence, research, sources, system
 from app.core.config import Settings, get_settings
 from app.database.session import make_engine
 from app.llm.base import LLMProvider
 from app.llm.factory import make_provider
+from app.retrieval.embeddings import Embedder, LocalEmbedder
 from app.services.runner import ResearchRunner
 from app.tools.base import SearchProvider
 from app.tools.tavily import TavilyProvider
@@ -24,17 +25,24 @@ def create_app(
     settings: Settings | None = None,
     llm: LLMProvider | None = None,
     search: SearchProvider | None = None,
+    embedder: Embedder | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        app.state.settings = settings
         app.state.engine = make_engine(settings.database_url)
         app.state.sessions = async_sessionmaker(app.state.engine, expire_on_commit=False)
         app.state.llm = llm or make_provider(settings)
+        app.state.embedder = embedder or LocalEmbedder(settings)
         app.state.search = search or TavilyProvider(settings)
         app.state.runner = ResearchRunner(
-            app.state.sessions, app.state.llm, app.state.search
+            app.state.sessions,
+            app.state.llm,
+            app.state.search,
+            app.state.embedder,
+            settings.run_token_budget,
         )
         try:
             await app.state.runner.recover()
@@ -63,7 +71,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type"],
     )
     app.add_middleware(
@@ -77,6 +85,8 @@ def create_app(
         )
 
     app.include_router(research.router)
+    app.include_router(documents.router)
+    app.include_router(evidence.router)
     app.include_router(agents.router)
     app.include_router(sources.router)
     app.include_router(system.router)

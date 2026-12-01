@@ -1,9 +1,11 @@
 import uuid
 from datetime import date, datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -11,7 +13,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Phase 1 runs for one default user; login arrives in Phase 6.
@@ -61,21 +63,27 @@ class Source(Base):
         UniqueConstraint("project_id", "canonical_url", name="uq_sources_project_url"),
         UniqueConstraint("project_id", "content_hash", name="uq_sources_project_content"),
         Index("ix_sources_canonical_url", "canonical_url"),
+        CheckConstraint(
+            "url IS NOT NULL OR document_id IS NOT NULL", name="ck_sources_origin"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     project_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("research_projects.id", ondelete="CASCADE")
     )
-    url: Mapped[str] = mapped_column(Text)
-    canonical_url: Mapped[str] = mapped_column(Text)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="RESTRICT")
+    )
+    url: Mapped[str | None] = mapped_column(Text)
+    canonical_url: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
     publisher: Mapped[str] = mapped_column(Text)
     author: Mapped[str | None] = mapped_column(Text)
     published_at: Mapped[date | None]
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     source_type: Mapped[str] = mapped_column(Text)
-    relevance_score: Mapped[float]
+    relevance_score: Mapped[float | None]
     snippet: Mapped[str] = mapped_column(Text)
     extracted_text: Mapped[str] = mapped_column(Text)
     content_hash: Mapped[str] = mapped_column(Text)
@@ -107,6 +115,8 @@ class ResearchTask(Base):
     assigned_agent: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="pending")
     round: Mapped[int] = mapped_column(default=0)
+    # gaps and contradictions reported by the analyst
+    analysis: Mapped[dict | None] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(Text)
 
 
@@ -154,3 +164,109 @@ class ResearchEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class Document(Base):
+    __tablename__ = "documents"
+    __table_args__ = (UniqueConstraint("user_id", "content_hash", name="uq_documents_user_hash"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(Text)
+    mime_type: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(Text)
+    storage_path: Mapped[str] = mapped_column(Text)
+    page_count: Mapped[int | None]
+    extracted_text: Mapped[str] = mapped_column(Text)
+    # Start offset of each page in extracted_text. Empty when the format has no pages.
+    page_starts: Mapped[list] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ProjectDocument(Base):
+    __tablename__ = "project_documents"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("research_projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="RESTRICT"), primary_key=True
+    )
+
+
+class SourceChunk(Base):
+    """content is exactly extracted_text[start_offset:end_offset] of its source."""
+
+    __tablename__ = "source_chunks"
+    __table_args__ = (
+        UniqueConstraint("source_id", "position", name="uq_source_chunks_position"),
+        Index("ix_source_chunks_tsv", "tsv", postgresql_using="gin"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    content: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(384))
+    start_offset: Mapped[int]
+    end_offset: Mapped[int]
+    page_number: Mapped[int | None]
+    tsv: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('english'::regconfig, content)", persisted=True)
+    )
+
+
+class Evidence(Base):
+    """supporting_passage is exactly extracted_text[start_offset:end_offset] of its source."""
+
+    __tablename__ = "evidence"
+    __table_args__ = (Index("ix_evidence_source", "source_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"))
+    chunk_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_chunks.id", ondelete="CASCADE"))
+    supporting_passage: Mapped[str] = mapped_column(Text)
+    start_offset: Mapped[int]
+    end_offset: Mapped[int]
+
+
+class Claim(Base):
+    __tablename__ = "claims"
+    __table_args__ = (
+        CheckConstraint(
+            "verification_status IN ('unchecked', 'verified', 'partially_supported', "
+            "'contradicted', 'unsupported', 'needs_revision')",
+            name="ck_claims_status",
+        ),
+        Index("ix_claims_project", "project_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("research_projects.id", ondelete="CASCADE")
+    )
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("research_tasks.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    statement: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    verification_status: Mapped[str] = mapped_column(Text, default="unchecked")
+    issues: Mapped[list] = mapped_column(JSONB, default=list)
+
+
+class ClaimEvidence(Base):
+    __tablename__ = "claim_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "stance IN ('supports', 'contradicts', 'context')", name="ck_claim_evidence_stance"
+        ),
+    )
+
+    claim_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("claims.id", ondelete="CASCADE"), primary_key=True
+    )
+    evidence_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("evidence.id", ondelete="CASCADE"), primary_key=True
+    )
+    stance: Mapped[str] = mapped_column(Text)

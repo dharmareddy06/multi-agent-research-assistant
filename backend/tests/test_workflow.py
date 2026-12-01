@@ -64,7 +64,10 @@ async def test_full_run(client, app, llm):
     assert activity["status"] == "researched" and activity["error"] is None
     assert (activity["tasks_completed"], activity["tasks_total"]) == (3, 3)
     assert [t["sources"] for t in activity["tasks"]] == [1, 1, 1]
-    assert [r["agent_name"] for r in activity["runs"]] == ["planner"] + ["web_researcher"] * 3
+    names = [r["agent_name"] for r in activity["runs"]]
+    assert names == (
+        ["planner"] + ["web_researcher"] * 3 + ["indexer"] + ["analyst"] * 3 + ["fact_checker"] * 3
+    )
     assert all(r["status"] == "completed" and r["output"] for r in activity["runs"])
     assert len((await client.get(f"/api/research/{pid}/sources")).json()) == 3
     events = await event_types(client, pid)
@@ -178,7 +181,7 @@ async def test_rerun_replaces_the_plan_and_keeps_sources(client, app, llm, searc
     pid = await create(client, llm)
     await run(client, app, pid)
     activity = await run(client, app, pid)
-    assert activity["tasks_total"] == 3 and len(activity["runs"]) == 4
+    assert activity["tasks_total"] == 3 and len(activity["runs"]) == 11
     assert [t["sources"] for t in activity["tasks"]] == [1, 1, 1]
     assert len(search.extracted) == 3
     assert (await event_types(client, pid)).count("research_started") == 1

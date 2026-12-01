@@ -1,3 +1,9 @@
+import json
+import math
+import re
+import zlib
+
+from app.llm.fake import FakeProvider
 from app.tools.base import Extraction, SearchHit
 
 
@@ -31,3 +37,79 @@ class FakeSearch:
 
     async def close(self):
         pass
+
+
+class FakeEmbedder:
+    """Bag-of-words vectors, so shared words mean similar text."""
+
+    def __init__(self):
+        self.embedded = 0
+        self.fail = None
+
+    async def embed(self, texts):
+        if self.fail:
+            raise self.fail
+        self.embedded += len(texts)
+        result = []
+        for t in texts:
+            vector = [0.0] * 384
+            words = ["offtopic"] if "offtopic" in t else _words(t)
+            for word in words:
+                vector[zlib.crc32(word.encode()) % 384] += 1.0
+            norm = math.sqrt(sum(v * v for v in vector)) or 1.0
+            result.append([v / norm for v in vector])
+        return result
+
+    async def rerank(self, query, texts):
+        q = set(_words(query))
+        return [-10.0 if "offtopic" in t else float(len(q & set(_words(t)))) for t in texts]
+
+
+def _words(text):
+    return re.findall(r"\w+", text.lower())
+
+
+def first_words(text, n=8):
+    return " ".join(text.split()[:n])
+
+
+def auto_analysis(prompt):
+    p = json.loads(prompt)["passages"][0]
+    quote = first_words(p["text"])
+    return {
+        "claims": [
+            {"statement": "A claim", "kind": "fact", "evidence": [{"passage": p["id"], "quote": quote}]}
+        ],
+        "contradictions": [],
+        "gaps": [],
+    }
+
+
+def auto_check(prompt):
+    data = json.loads(prompt)
+    text = {p["id"]: p["text"] for p in data["passages"]}
+    return {
+        "results": [
+            {
+                "claim_id": c["id"],
+                "assessments": [
+                    {"passage": i, "stance": "supports", "quote": first_words(text[i])}
+                    for i in c["passages"]
+                ],
+                "overstated": False,
+                "issues": [],
+            }
+            for c in data["claims"]
+        ]
+    }
+
+
+def auto_llm():
+    return FakeProvider(
+        {
+            "LLMCheck": {"ok": True, "word": "ready"},
+            "Analysis": auto_analysis,
+            "FactCheck": auto_check,
+            "FollowupPlan": {"queries": []},
+        }
+    )

@@ -9,7 +9,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.database.models import DEFAULT_USER_ID, ResearchProject, Source
-from app.research.source_manager import MIN_TEXT, clean_text, content_hash, select
+from app.research.source_manager import (
+    MIN_TEXT,
+    clean_markdown,
+    clean_text,
+    content_hash,
+    select,
+)
 from app.schemas.research import TimeRange
 from app.tools.base import Extraction, SearchError, SearchProvider, Topic
 
@@ -40,7 +46,9 @@ def run_limit(config: dict) -> int:
 async def source_room(sessions: async_sessionmaker[AsyncSession], project: ResearchProject) -> int:
     async with sessions() as session:
         saved = await session.scalar(
-            sql_select(func.count()).select_from(Source).where(Source.project_id == project.id)
+            sql_select(func.count())
+            .select_from(Source)
+            .where(Source.project_id == project.id, Source.url.is_not(None))
         )
     return max(run_limit(project.config) - saved, 0)
 
@@ -67,7 +75,9 @@ async def collect_sources(
     async with sessions() as session:
         known = set(
             await session.scalars(
-                sql_select(Source.canonical_url).where(Source.project_id == project.id)
+                sql_select(Source.canonical_url).where(
+                    Source.project_id == project.id, Source.url.is_not(None)
+                )
             )
         )
     room = await source_room(sessions, project) if limit is None else limit
@@ -148,7 +158,7 @@ async def collect_sources(
         if old:
             text, published = old.extracted_text, hit.published_at or old.published_at
         else:
-            text = clean_text(extraction.pages.get(hit.url, ""))
+            text = clean_markdown(clean_text(extraction.pages.get(hit.url, "")))
             published = hit.published_at or extraction.dates.get(hit.url)
         if len(text) < MIN_TEXT:
             result.failed.append({"url": hit.url, "reason": "No readable text could be extracted."})

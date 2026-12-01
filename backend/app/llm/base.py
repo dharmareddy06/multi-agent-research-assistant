@@ -26,7 +26,7 @@ class LLMProvider(Protocol):
     configured: bool
 
     async def generate[T: BaseModel](
-        self, *, system: str, prompt: str, schema: type[T]
+        self, *, system: str, prompt: str, schema: type[T], max_tokens: int | None = None
     ) -> LLMResult[T]: ...
 
     async def close(self) -> None: ...

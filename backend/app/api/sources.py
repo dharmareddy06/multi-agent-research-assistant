@@ -31,7 +31,7 @@ async def index(project: Project, session: Session):
         select(Source)
         .options(defer(Source.extracted_text))
         .where(Source.project_id == project.id)
-        .order_by(Source.relevance_score.desc(), Source.id)
+        .order_by(Source.relevance_score.desc().nulls_first(), Source.id)
     )
     return list(rows)
 

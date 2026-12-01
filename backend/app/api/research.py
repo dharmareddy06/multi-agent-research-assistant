@@ -14,7 +14,10 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 @router.post("", status_code=201, response_model=ResearchOut)
 async def create(data: ResearchCreate, session: Session):
-    return await research.create_project(session, data)
+    try:
+        return await research.create_project(session, data)
+    except research.UnknownDocument as exc:
+        raise HTTPException(422, "A selected document no longer exists.") from exc
 
 
 @router.get("", response_model=list[ResearchOut])

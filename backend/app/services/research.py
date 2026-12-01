@@ -3,7 +3,12 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import DEFAULT_USER_ID, ResearchProject
+from app.database.models import (
+    DEFAULT_USER_ID,
+    Document,
+    ProjectDocument,
+    ResearchProject,
+)
 from app.schemas.research import ResearchCreate
 
 
@@ -12,8 +17,21 @@ def make_title(query: str) -> str:
     return text if len(text) <= 90 else text[:89].rsplit(" ", 1)[0] + "…"
 
 
+class UnknownDocument(Exception):
+    pass
+
+
 async def create_project(session: AsyncSession, data: ResearchCreate) -> ResearchProject:
+    wanted = set(data.document_ids)
+    found = set(
+        await session.scalars(
+            select(Document.id).where(Document.user_id == DEFAULT_USER_ID, Document.id.in_(wanted))
+        )
+    )
+    if wanted - found:
+        raise UnknownDocument
     project = ResearchProject(
+        id=uuid.uuid4(),
         user_id=DEFAULT_USER_ID,
         title=make_title(data.query),
         query=data.query,
@@ -21,6 +39,8 @@ async def create_project(session: AsyncSession, data: ResearchCreate) -> Researc
         status="draft",
     )
     session.add(project)
+    await session.flush()
+    session.add_all(ProjectDocument(project_id=project.id, document_id=d) for d in wanted)
     await session.commit()
     await session.refresh(project)
     return project

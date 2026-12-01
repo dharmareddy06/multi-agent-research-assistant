@@ -1,0 +1,114 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "claims": 12,
+  "correct": 12,
+  "false_verifications": 0,
+  "claims_that_should_not_pass": 8,
+  "quotes_rejected": 0,
+  "tokens": 5320,
+  "rows": [
+    {
+      "statement": "In a 2025 survey, 38 percent of software firms in Pune had reduced junior hiring since adopting coding assistants.",
+      "expected": [
+        "verified"
+      ],
+      "got": "verified",
+      "correct": true
+    },
+    {
+      "statement": "In 2025, 38 percent of software firms in India had reduced junior hiring since adopting coding assistants.",
+      "expected": [
+        "needs_revision",
+        "unsupported"
+      ],
+      "got": "unsupported",
+      "correct": true
+    },
+    {
+      "statement": "In 2025, 83 percent of software firms surveyed in Pune had reduced junior hiring since adopting coding assistants.",
+      "expected": [
+        "contradicted",
+        "unsupported",
+        "needs_revision"
+      ],
+      "got": "contradicted",
+      "correct": true
+    },
+    {
+      "statement": "Developers using the assistant completed the trial exercise 26 percent faster on average.",
+      "expected": [
+        "verified"
+      ],
+      "got": "verified",
+      "correct": true
+    },
+    {
+      "statement": "Coding assistants make all software development 26 percent faster.",
+      "expected": [
+        "needs_revision",
+        "unsupported"
+      ],
+      "got": "unsupported",
+      "correct": true
+    },
+    {
+      "statement": "Developers using the assistant were slower in the trial.",
+      "expected": [
+        "contradicted"
+      ],
+      "got": "contradicted",
+      "correct": true
+    },
+    {
+      "statement": "The company has trained 50,000 employees in generative AI.",
+      "expected": [
+        "contradicted",
+        "unsupported",
+        "needs_revision"
+      ],
+      "got": "contradicted",
+      "correct": true
+    },
+    {
+      "statement": "The company plans to train 50,000 employees in generative AI by 2028.",
+      "expected": [
+        "partially_supported"
+      ],
+      "got": "partially_supported",
+      "correct": true
+    },
+    {
+      "statement": "Public charging points in the state increased between 2023 and 2025.",
+      "expected": [
+        "contradicted"
+      ],
+      "got": "contradicted",
+      "correct": true
+    },
+    {
+      "statement": "Salaries of machine learning engineers doubled in 2025.",
+      "expected": [
+        "unsupported"
+      ],
+      "got": "unsupported",
+      "correct": true
+    },
+    {
+      "statement": "Offices will be full again within five years.",
+      "expected": [
+        "needs_revision",
+        "unsupported"
+      ],
+      "got": "unsupported",
+      "correct": true
+    },
+    {
+      "statement": "The transport ministry reported 3,400 public charging points in the state in 2025.",
+      "expected": [
+        "partially_supported"
+      ],
+      "got": "partially_supported",
+      "correct": true
+    }
+  ]
+}

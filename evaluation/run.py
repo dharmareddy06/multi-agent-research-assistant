@@ -36,6 +36,7 @@ from app.database.models import (
 from app.database.session import make_engine
 from app.llm.factory import make_provider
 from app.research.source_manager import AUTHORITY
+from app.retrieval.embeddings import LocalEmbedder
 from app.services.collection import collect_sources
 from app.services.runner import ResearchRunner
 from app.tools.base import SearchError
@@ -61,7 +62,7 @@ class Counting:
         return result
 
 
-async def evaluate(item, mode, sessions, llm, tavily):
+async def evaluate(item, mode, sessions, llm, tavily, embedder):
     search = Counting(tavily)
     project = ResearchProject(
         id=uuid.uuid4(),
@@ -83,7 +84,9 @@ async def evaluate(item, mode, sessions, llm, tavily):
         if mode == "baseline":
             await collect_sources(sessions, search, project)
         else:
-            runner = ResearchRunner(sessions, llm, search)
+            runner = ResearchRunner(
+                sessions, llm, search, embedder, Settings().run_token_budget
+            )
             await runner.start(project.id)
             await runner.wait(project.id)
     except SearchError as exc:
@@ -145,11 +148,12 @@ async def main(ids):
     engine = make_engine(settings.test_database_url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     llm, tavily = make_provider(settings), TavilyProvider(settings)
+    embedder = LocalEmbedder(settings)
     results = []
     try:
         for item in chosen:
             for mode in ("baseline", "parallel"):
-                results.append(await evaluate(item, mode, sessions, llm, tavily))
+                results.append(await evaluate(item, mode, sessions, llm, tavily, embedder))
                 print(json.dumps(results[-1], indent=2, ensure_ascii=False))
     finally:
         await llm.close()

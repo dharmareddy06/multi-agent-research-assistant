@@ -1,0 +1,28 @@
+{
+  "queries": 12,
+  "passages": 15,
+  "vector": {
+    "recall@5": 1.0,
+    "precision@5": 0.283,
+    "mrr": 1.0,
+    "ndcg@5": 1.0
+  },
+  "keyword": {
+    "recall@5": 0.681,
+    "precision@5": 0.183,
+    "mrr": 0.688,
+    "ndcg@5": 0.638
+  },
+  "hybrid": {
+    "recall@5": 0.972,
+    "precision@5": 0.267,
+    "mrr": 0.958,
+    "ndcg@5": 0.936
+  },
+  "reranked": {
+    "recall@5": 1.0,
+    "precision@5": 0.283,
+    "mrr": 1.0,
+    "ndcg@5": 0.997
+  }
+}

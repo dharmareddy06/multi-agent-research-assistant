@@ -115,15 +115,30 @@ def test_ready_and_blocked_tasks():
     assert keys(blocked_tasks(tasks, results)) == ["d", "e"]
 
 
+def stages(*done, **other):
+    return {"stage_status": dict.fromkeys(done, "completed") | other}
+
+
+ALL = ("planner", "researchers", "documents", "analyst", "fact_checker")
+BASE = {"evidence_sufficient": True, "budget_exhausted": False, "research_round": 0,
+        "max_rounds": 1}  # fmt: skip
+
+
 @pytest.mark.parametrize(
-    "stages,expected",
+    "state,expected",
     [
-        ({}, "planner"),
-        ({"planner": "failed"}, "finish"),
-        ({"planner": "completed"}, "researchers"),
-        ({"planner": "completed", "researchers": "failed"}, "finish"),
-        ({"planner": "completed", "researchers": "completed"}, "finish"),
+        (stages(), "planner"),
+        (stages(planner="failed"), "finish"),
+        (stages(*ALL[:1]), "researchers"),
+        (stages(*ALL[:2]), "documents"),
+        (stages(*ALL[:3]), "analyst"),
+        (stages(*ALL[:4]), "fact_checker"),
+        (stages(*ALL[:3], analyst="failed"), "finish"),
+        (stages(*ALL), "finish"),
+        (stages(*ALL) | {"evidence_sufficient": False}, "prepare_followup"),
+        (stages(*ALL) | {"evidence_sufficient": False, "research_round": 1}, "finish"),
+        (stages(*ALL[:2]) | {"budget_exhausted": True}, "finish"),
     ],
 )
-def test_supervisor(stages, expected):
-    assert supervisor({"stage_status": stages}) == expected
+def test_supervisor(state, expected):
+    assert supervisor(BASE | state) == expected

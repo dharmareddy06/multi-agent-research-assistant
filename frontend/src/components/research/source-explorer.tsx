@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Activity } from "@/components/agents/activity";
+import { EvidencePanel } from "@/components/research/evidence-panel";
 import { SourceItem } from "@/components/research/source-item";
 import { useEvents } from "@/hooks/use-events";
 import { useResource } from "@/hooks/use-resource";
@@ -10,32 +11,39 @@ import { api } from "@/services/api";
 import type { ResearchProject } from "@/types/api";
 
 const STATUS: Record<string, string> = {
-  researched: "Research finished. The sources are ready.",
+  researched: "Research finished. Claims and sources are ready.",
   cancelled: "Research was cancelled. Sources already saved are kept.",
 };
 
 /** Upper bound, before retries: two searches per task, then page extraction. */
-function maxCredits({ research_depth, source_limit }: ResearchProject["config"]) {
+function maxCredits({ research_depth, source_limit, include_web }: ResearchProject["config"]) {
+  if (include_web === false) return 0;
   const [most, cap] = { quick: [3, 5], standard: [5, 15], comprehensive: [8, 50] }[research_depth];
   const sources = Math.min(source_limit, cap);
   const tasks = Math.min(most, source_limit);
   // Each task's pages are billed in separate groups of five.
-  return tasks * 2 + tasks + Math.floor(sources / 5);
+  const first = tasks * 2 + tasks + Math.floor(sources / 5);
+  // Each follow-up round adds at most one task per planned task: two searches and one extraction.
+  const rounds = { quick: 0, standard: 1, comprehensive: 2 }[research_depth];
+  return first + rounds * tasks * 3;
 }
 
 export function SourceExplorer({ id }: { id: string }) {
   const project = useResource(useCallback((s: AbortSignal) => api.project(id, s), [id]));
   const activity = useResource(useCallback((s: AbortSignal) => api.activity(id, s), [id]));
   const sources = useResource(useCallback((s: AbortSignal) => api.sources(id, s), [id]));
+  const evidence = useResource(useCallback((s: AbortSignal) => api.evidence(id, s), [id]));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const { reload: reloadActivity } = activity;
   const { reload: reloadSources } = sources;
+  const { reload: reloadEvidence } = evidence;
   const refresh = useCallback(() => {
     reloadActivity();
     reloadSources();
-  }, [reloadActivity, reloadSources]);
+    reloadEvidence();
+  }, [reloadActivity, reloadSources, reloadEvidence]);
   const status = activity.data?.status;
   const running = status === "running";
   useEvents(api.eventsUrl(id), running, refresh);
@@ -85,13 +93,14 @@ export function SourceExplorer({ id }: { id: string }) {
               )}
               {!running && (
                 <span className="muted">
-                  Sends this question to Groq and the planned searches to Tavily. Uses up to{" "}
-                  {maxCredits(project.data.config)} Tavily credits, before retries.
+                  {maxCredits(project.data.config) > 0
+                    ? `Sends this question and passages to Groq, and searches to Tavily. Uses up to ${maxCredits(project.data.config)} Tavily credits, before retries.`
+                    : "Sends this question and passages from your documents to Groq. The web is not searched."}
                 </span>
               )}
             </div>
             <div role="status">
-              {running && <p>Research is running.</p>}
+              {running && <p>Research is running. Checking evidence can take several minutes.</p>}
               {status && STATUS[status] && <p>{STATUS[status]}</p>}
               {activity.data?.error && <p className="alert">{activity.data.error}</p>}
               {error && <p className="alert">{error}</p>}
@@ -105,6 +114,8 @@ export function SourceExplorer({ id }: { id: string }) {
               )}
             </div>
             {activity.data && <Activity data={activity.data} />}
+            {evidence.error && <p className="alert">{evidence.error}</p>}
+            {evidence.data && <EvidencePanel data={evidence.data} />}
             <section className="sources">
               <h2>Sources{sources.data ? ` (${sources.data.length})` : ""}</h2>
               {sources.error ? (

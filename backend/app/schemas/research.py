@@ -25,6 +25,8 @@ class ResearchConfig(BaseModel):
     source_limit: int = Field(15, ge=1, le=50)
     source_types: list[str] = Field(default_factory=list, max_length=20)
     time_range: TimeRange | None = None
+    include_web: bool = True
+    document_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
 
 
 class ResearchCreate(ResearchConfig):
@@ -35,6 +37,12 @@ class ResearchCreate(ResearchConfig):
             strip_whitespace=True, min_length=10, max_length=4000, pattern=r"^[^\x00]*$"
         ),
     ]
+
+    @model_validator(mode="after")
+    def has_sources(self) -> Self:
+        if not self.include_web and not self.document_ids:
+            raise ValueError("Choose web search, at least one document, or both")
+        return self
 
 
 class ResearchOut(BaseModel):

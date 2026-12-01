@@ -14,4 +14,12 @@ class ResearchState(TypedDict):
     stage_status: Annotated[dict[str, str], merge_by_id]
     task_results: Annotated[dict[str, dict], merge_by_id]
     empty_tasks: list[str]  # completed, but found no usable source
+    checked_tasks: list[str]  # keys the fact checker has finished
+    analyzed_tasks: list[str]
+    unsupported_roots: list[str]  # original tasks that have no checked evidence
+    research_round: int
+    max_rounds: int
+    evidence_sufficient: bool
+    budget_exhausted: bool
+    notes: Annotated[dict[str, str], merge_by_id]  # limitations to disclose
     error: str | None

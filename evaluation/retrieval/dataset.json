@@ -1,0 +1,34 @@
+{
+  "note": "Invented passages. Each query lists every passage that answers it.",
+  "passages": {
+    "hiring_fall": "Entry-level software hiring at large Indian service companies declined in 2025. Campus intake was roughly a quarter lower than the year before, and recruiters blamed automation of routine coding work.",
+    "hiring_startup": "Young product firms in Bengaluru kept recruiting engineers. Founders said small teams that use coding assistants ship features faster, so they prefer a few experienced developers to many juniors.",
+    "wages": "Median pay for developers with machine learning experience rose faster than pay for other programmers. The premium was largest for people who could deploy models to production.",
+    "skills": "Job adverts increasingly ask for prompt writing, retrieval pipelines and model evaluation. Demand for manual testing and basic web templating has shrunk.",
+    "training": "A government programme with industry partners offers subsidised courses that retrain engineers in data science. Completion rates were modest because most learners also worked full time.",
+    "productivity_trial": "In a controlled experiment, developers who used an assistant finished a small programming exercise sooner than those who did not. The task was short and self-contained.",
+    "productivity_slow": "Experienced maintainers of large open-source projects took longer to close issues when they were allowed to use AI tools, although they believed they had been quicker.",
+    "bugs": "Code written with automated suggestions contained more security weaknesses in a laboratory study, particularly around cryptography and input validation.",
+    "ev_charging": "Drivers list too few public charging points as their main reason not to buy an electric car. Highway coverage is poor outside the largest cities.",
+    "ev_cost": "The purchase price of battery vehicles is still well above comparable petrol models, mostly because of the battery pack.",
+    "wheat": "Heat waves during grain filling shortened the growing season and cut wheat harvests across the northern plains.",
+    "upi": "Small shopkeepers accept instant bank transfers by QR code and keep less cash in the till than before.",
+    "nuclear": "Factory-built reactors promise lower construction risk, but no design has yet shown the predicted savings at scale.",
+    "fourday": "Firms that tried a shorter working week reported steady output and fewer resignations, but most volunteered for the trial.",
+    "soup": "Simmer the lentils with turmeric and tomato for half an hour, then finish with cumin fried in ghee."
+  },
+  "queries": [
+    {"q": "Are fewer junior programmers being recruited?", "relevant": ["hiring_fall", "hiring_startup"]},
+    {"q": "salary premium for AI engineers", "relevant": ["wages"]},
+    {"q": "Which abilities do employers want now?", "relevant": ["skills", "hiring_startup"]},
+    {"q": "state-funded upskilling for engineers", "relevant": ["training"]},
+    {"q": "Do coding assistants make developers faster?", "relevant": ["productivity_trial", "productivity_slow", "hiring_startup"]},
+    {"q": "vulnerabilities in AI generated code", "relevant": ["bugs"]},
+    {"q": "Why are people reluctant to purchase EVs?", "relevant": ["ev_charging", "ev_cost"]},
+    {"q": "effect of high temperatures on crop yield", "relevant": ["wheat"]},
+    {"q": "digital payments and merchants", "relevant": ["upi"]},
+    {"q": "Do small modular reactors save money?", "relevant": ["nuclear"]},
+    {"q": "four day week productivity", "relevant": ["fourday"]},
+    {"q": "campus intake 2025", "relevant": ["hiring_fall"]}
+  ]
+}

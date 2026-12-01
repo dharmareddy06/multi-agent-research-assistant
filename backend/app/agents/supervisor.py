@@ -30,13 +30,20 @@ def blocked_tasks(tasks: list[dict], results: dict[str, dict]) -> list[dict]:
     return list(blocked.values())
 
 
+STAGES = ("planner", "researchers", "documents", "analyst", "fact_checker")
+
+
 def supervisor(state: ResearchState) -> str:
     stages = state["stage_status"]
-    for stage in ("planner", "researchers"):
+    if state["budget_exhausted"]:
+        return "finish"
+    for stage in STAGES:
         status = stages.get(stage, "pending")
         if status == "failed":
             return "finish"
         if status == "pending":
             return stage
-    # Phase 4 adds the analyst and fact checker here, Phase 5 the writer and reviewer.
+    if not state["evidence_sufficient"] and state["research_round"] < state["max_rounds"]:
+        return "prepare_followup"
+    # Phase 5 adds the writer and reviewer here.
     return "finish"

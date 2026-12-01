@@ -82,3 +82,22 @@ aside { display: grid; gap: 2.5rem; align-content: start; min-width: 0; }
 .state-running { background: var(--marker); border-color: var(--marker); }
 .state-completed { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
 .state-failed { border-color: var(--alert); color: var(--alert); }
+
+.documents li { display: flex; gap: 1rem; justify-content: space-between; align-items: baseline; padding: 0.25rem 0; }
+.documents li label, .check { display: flex; gap: 0.625rem; align-items: baseline; font-weight: 400; overflow-wrap: anywhere; min-width: 0; }
+.documents li button { flex: none; }
+.confirm { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.upload { display: block; margin-top: 0.5rem; font-weight: 400; }
+.upload input { display: block; margin-top: 0.25rem; max-width: 100%; }
+.upload input::file-selector-button { margin-right: 0.75rem; padding: 0.25rem 0.75rem; border: 1px solid var(--muted); border-radius: 3px; background: var(--sheet); cursor: pointer; }
+.evidence { margin-top: 2.5rem; }
+.evidence h2 { font-size: 1.25rem; font-weight: 700; }
+.evidence h3 { margin-top: 1.75rem; font-weight: 700; }
+.topic > ul > li { padding: 0.875rem 0; border-bottom: 1px solid var(--line); }
+.topic > ul > li .task p { flex: 1; min-width: 0; }
+.claim-verified { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+.claim-partially_supported { border-color: var(--ink); }
+.claim-contradicted, .claim-unsupported, .claim-needs_revision { border-color: var(--alert); color: var(--alert); }
+.passages blockquote { margin-top: 0.75rem; padding: 0.25rem 1rem; border-left: 0.5rem solid var(--marker); background: var(--sheet); }
+.passages .stance-contradicts blockquote { border-color: var(--alert); }
+.passages .stance-context blockquote { border-color: var(--line); }

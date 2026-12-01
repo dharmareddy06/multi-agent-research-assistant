@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { DocumentPicker } from "@/components/research/document-picker";
 import { api } from "@/services/api";
 import type { Depth } from "@/types/api";
 
@@ -12,6 +13,8 @@ const DEPTHS: { value: Depth; label: string; help: string }[] = [
 
 export function Composer({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [documents, setDocuments] = useState<string[]>([]);
+  const [web, setWeb] = useState(true);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -29,6 +32,14 @@ export function Composer({ onSaved }: { onSaved: () => void }) {
       setMessage({ text: "The start date must be before the end date.", error: true });
       return;
     }
+    if (!web && documents.length === 0) {
+      setMessage({ text: "Choose web search, at least one document, or both.", error: true });
+      return;
+    }
+    if (documents.length > 10) {
+      setMessage({ text: "Choose at most 10 documents.", error: true });
+      return;
+    }
     setBusy(true);
     setMessage(null);
     try {
@@ -37,8 +48,12 @@ export function Composer({ onSaved }: { onSaved: () => void }) {
         research_depth: text("depth") as Depth,
         source_limit: Number(text("limit")),
         time_range: from || to ? { from, to } : null,
+        include_web: web,
+        document_ids: documents,
       });
       form.reset();
+      setDocuments([]);
+      setWeb(true);
       setMessage({ text: "Question saved.", error: false });
       onSaved();
     } catch (error) {
@@ -74,6 +89,11 @@ export function Composer({ onSaved }: { onSaved: () => void }) {
             ))}
           </div>
         </fieldset>
+        <DocumentPicker selected={documents} onChange={setDocuments} />
+        <label className="check">
+          <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />
+          Search the web
+        </label>
         <div className="row">
           <label>
             New sources per run

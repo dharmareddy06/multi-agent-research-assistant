@@ -8,8 +8,13 @@ dependencies = [
     "groq>=1.7.0",
     "httpx>=0.29.0",
     "langgraph>=1.2.24",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
+    "pymupdf>=2.2",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.34",
+    "sentence-transformers>=6.3.0",
     "sqlalchemy[asyncio]>=2.1.9",
     "tenacity>=9.1.4",
     "uvicorn>=0.55.0",
@@ -24,6 +29,8 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 pythonpath = ["."]
 testpaths = ["tests"]
+faulthandler_timeout = 60
+faulthandler_exit_on_timeout = true
 
 [dependency-groups]
 dev = [

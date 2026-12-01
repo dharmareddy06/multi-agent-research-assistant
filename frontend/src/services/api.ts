@@ -2,10 +2,12 @@ import type {
   Activity,
   LLMTest,
   ResearchCreate,
+  ResearchDocument,
   ResearchProject,
   Source,
   SourceDetail,
   SystemStatus,
+  TaskEvidence,
 } from "@/types/api";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -29,7 +31,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
           : `The API returned an error (${response.status}).`,
     );
   }
-  return response.json();
+  return response.status === 204 ? (undefined as T) : response.json();
 }
 
 export const api = {
@@ -54,5 +56,14 @@ export const api = {
   cancel: (id: string) =>
     request<ResearchProject>(`/api/research/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   eventsUrl: (id: string) => `${BASE}/api/research/${encodeURIComponent(id)}/events`,
+  evidence: (id: string, signal?: AbortSignal) =>
+    request<TaskEvidence[]>(`/api/research/${encodeURIComponent(id)}/evidence`, { signal }),
+  documents: (signal?: AbortSignal) => request<ResearchDocument[]>("/api/documents", { signal }),
+  upload: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request<ResearchDocument>("/api/documents/upload", { method: "POST", body });
+  },
+  deleteDocument: (id: string) => request<void>(`/api/documents/${id}`, { method: "DELETE" }),
   testLLM: () => request<LLMTest>("/api/system/llm-test", { method: "POST" }),
 };

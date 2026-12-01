@@ -15,7 +15,9 @@ from app.database.models import (
 )
 from app.graph.workflow import RunContext, build_graph, initial_state
 from app.llm.base import LLMProvider
+from app.retrieval.embeddings import Embedder
 from app.services.events import Recorder, Signal
+from app.services.evidence import clear_evidence
 from app.tools.base import SearchProvider
 
 log = logging.getLogger(__name__)
@@ -32,8 +34,11 @@ class ResearchRunner:
         sessions: async_sessionmaker[AsyncSession],
         llm: LLMProvider,
         search: SearchProvider,
+        embedder: Embedder,
+        token_budget: int = 100_000,
     ):
         self._sessions, self._llm, self._search = sessions, llm, search
+        self._embedder, self._token_budget = embedder, token_budget
         self.signal = Signal()
         self._running: dict[uuid.UUID, asyncio.Task] = {}
         self._stopping = False
@@ -77,7 +82,8 @@ class ResearchRunner:
             )
             if claimed is None:
                 return False
-            # A new run replaces the last one's plan and activity. Sources are kept.
+            # A new run replaces the last one's plan, activity and claims. Sources are kept.
+            await clear_evidence(session, project_id)
             for model in (AgentRun, ResearchTask, ResearchEvent):
                 await session.execute(delete(model).where(model.project_id == project_id))
             session.add(
@@ -138,18 +144,30 @@ class ResearchRunner:
     async def _execute(
         self, project: ResearchProject, recorder: Recorder
     ) -> tuple[str, str | None]:
-        ctx = RunContext(self._sessions, self._llm, self._search, project, recorder)
+        ctx = RunContext(
+            self._sessions,
+            self._llm,
+            self._search,
+            project,
+            recorder,
+            self._embedder,
+            self._token_budget,
+        )
         final = await build_graph(ctx).ainvoke(
-            initial_state(project), {"max_concurrency": MAX_PARALLEL, "recursion_limit": 50}
+            initial_state(project), {"max_concurrency": MAX_PARALLEL, "recursion_limit": 120}
         )
         if "failed" in final["stage_status"].values():
             return "failed", final["error"]
         unfinished = sum(r["status"] != "completed" for r in final["task_results"].values())
         total, notes = len(final["tasks"]), []
+        planned = len({t["root"] for t in final["tasks"]})
         if unfinished:
             notes.append(f"{unfinished} of {total} research tasks did not complete.")
         if empty := len(final["empty_tasks"]):
-            notes.append(f"{empty} of {total} research tasks found no usable sources.")
+            notes.append(f"{empty} of {planned} research tasks found no usable sources.")
+        if missing := len(final["unsupported_roots"]):
+            notes.append(f"{missing} of {planned} research questions have no supported answer.")
+        notes += final["notes"].values()
         return "researched", " ".join(notes) or None
 
     async def _finish(self, project_id, status, error, recorder: Recorder) -> None:

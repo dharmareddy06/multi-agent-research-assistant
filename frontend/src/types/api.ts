@@ -5,6 +5,8 @@ export type ResearchCreate = {
   research_depth: Depth;
   source_limit: number;
   time_range: { from: string | null; to: string | null } | null;
+  include_web?: boolean;
+  document_ids?: string[];
 };
 
 export type ResearchProject = {
@@ -27,7 +29,8 @@ export type LLMTest = { ok: boolean; model: string; input_tokens: number; output
 
 export type Source = {
   id: string;
-  url: string;
+  url: string | null;
+  document_id: string | null;
   title: string;
   publisher: string;
   author: string | null;
@@ -35,7 +38,7 @@ export type Source = {
   retrieved_at: string;
   source_type: string;
   authority: "high" | "medium" | "low";
-  relevance_score: number;
+  relevance_score: number | null;
   snippet: string;
 };
 
@@ -50,6 +53,7 @@ export type Task = {
   priority: string;
   depends_on: string[];
   status: string;
+  round: number;
   error: string | null;
   sources: number;
 };
@@ -83,4 +87,42 @@ export type Activity = {
   tasks_total: number | null;
   tasks: Task[];
   runs: AgentRun[];
+};
+
+export type ResearchDocument = {
+  id: string;
+  filename: string;
+  mime_type: string;
+  page_count: number | null;
+  created_at: string;
+};
+
+export type Evidence = {
+  id: string;
+  stance: "supports" | "contradicts" | "context";
+  passage: string;
+  page_number: number | null;
+  source_id: string;
+  source_title: string;
+  publisher: string;
+  url: string | null;
+};
+
+export type Claim = {
+  id: string;
+  statement: string;
+  kind: "fact" | "opinion" | "prediction";
+  verification_status: string;
+  issues: string[];
+  evidence: Evidence[];
+};
+
+export type TaskEvidence = {
+  task_id: string;
+  task_name: string;
+  question: string;
+  round: number;
+  contradictions: string[];
+  gaps: string[];
+  claims: Claim[];
 };

@@ -26,6 +26,7 @@ AUTHORITY = {
     "official": "high",
     "news": "medium",
     "web": "medium",
+    "document": "medium",
     "community": "low",
 }
 _WEIGHT = {"high": 0.15, "medium": 0.0, "low": -0.15}
@@ -118,6 +119,22 @@ def select(
 
 def clean_text(text: str) -> str:
     return text.replace("\x00", "").encode("utf-8", "replace").decode("utf-8").strip()[:MAX_TEXT]
+
+
+def clean_markdown(text: str) -> str:
+    """Removes page furniture. Runs once, before storage, so offsets refer to the result."""
+    text = re.sub(r"!\[[^\]]*\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", "", text)
+    text = re.sub(r"\[([^\]\[]*)\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", r"\1", text)
+    text = re.sub(r"\*\*|__", "", text)
+    lines = []
+    for line in text.split("\n"):
+        bare = line.strip()
+        if bare and not re.search(r"\w", bare):  # rules, empty table rows, bullets
+            continue
+        if bare.lower() in ("skip to content", "skip to main content", "menu", "subscribe"):
+            continue
+        lines.append(line.rstrip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def content_hash(text: str) -> str:

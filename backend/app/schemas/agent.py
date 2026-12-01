@@ -17,6 +17,7 @@ class TaskOut(BaseModel):
     depends_on: list[str]
     assigned_agent: str
     status: str
+    round: int
     error: str | None
     sources: int = 0
 

@@ -10,9 +10,8 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
-from app.llm.fake import FakeProvider
 from app.main import create_app
-from tests.fakes import FakeSearch
+from tests.fakes import FakeEmbedder, FakeSearch, auto_llm
 
 
 @pytest.fixture(scope="session")
@@ -46,16 +45,21 @@ def search():
 
 @pytest.fixture
 def llm():
-    return FakeProvider()
+    return auto_llm()
 
 
 @pytest.fixture
-async def app(migrated, search, llm):
+def embedder():
+    return FakeEmbedder()
+
+
+@pytest.fixture
+async def app(migrated, search, llm, embedder, tmp_path):
     url = Settings().test_database_url
-    app = create_app(Settings(database_url=url), llm, search)
+    app = create_app(Settings(database_url=url, storage_dir=tmp_path), llm, search, embedder)
     async with app.router.lifespan_context(app):
         async with app.state.engine.begin() as connection:
-            await connection.execute(text("TRUNCATE research_projects CASCADE"))
+            await connection.execute(text("TRUNCATE research_projects, documents CASCADE"))
         yield app
 
 

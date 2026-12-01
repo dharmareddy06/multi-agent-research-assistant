@@ -11,6 +11,7 @@ const KIND: Record<string, string> = {
   news: "News search result",
   community: "Community or social site",
   web: "Website",
+  document: "Uploaded document",
 };
 
 function day(value: string) {
@@ -35,12 +36,12 @@ export function SourceItem({ projectId, source: s }: { projectId: string; source
     }
   }
 
-  const safe = /^https?:\/\//i.test(s.url);
+  const safe = s.url !== null && /^https?:\/\//i.test(s.url);
   return (
     <li>
       <h3>
         {safe ? (
-          <a className="plain" href={s.url} target="_blank" rel="noopener noreferrer">
+          <a className="plain" href={s.url!} target="_blank" rel="noopener noreferrer">
             {s.title}
           </a>
         ) : (
@@ -53,8 +54,10 @@ export function SourceItem({ projectId, source: s }: { projectId: string; source
         {new Date(s.retrieved_at).toLocaleDateString()}.
       </p>
       <p className="muted">
-        {KIND[s.source_type] ?? s.source_type}, {s.authority} authority tier. Search relevance{" "}
-        {s.relevance_score.toFixed(2)}.
+        {s.document_id
+          ? "Uploaded document."
+          : `${KIND[s.source_type] ?? s.source_type}, ${s.authority} authority tier.`}
+        {s.relevance_score !== null && ` Search relevance ${s.relevance_score.toFixed(2)}.`}
       </p>
       {s.snippet && <blockquote>{s.snippet}</blockquote>}
       <details onToggle={(e) => load(e.currentTarget.open)}>
