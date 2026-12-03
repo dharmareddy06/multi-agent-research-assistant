@@ -50,7 +50,12 @@ async def test_search_request_and_result():
 async def test_extract_batches_and_ignores_unrequested_urls():
     urls = [f"https://a.com/{n}" for n in range(25)]
     p, calls = provider(
-        ok(results=[{"url": urls[0], "raw_content": "x"}, {"url": "https://evil", "raw_content": "y"}]),
+        ok(
+            results=[
+                {"url": urls[0], "raw_content": "x"},
+                {"url": "https://evil", "raw_content": "y"},
+            ]
+        ),
         ok(results=[{"url": urls[24], "raw_content": "z", "published_date": "2025-01-02"}]),
     )
     result = await p.extract(urls)

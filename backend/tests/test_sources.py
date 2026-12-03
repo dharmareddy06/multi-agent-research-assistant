@@ -68,7 +68,11 @@ def test_classify(host, expected):
 
 
 def test_ranking_prefers_authority_when_scores_are_close():
-    hits = [hit("https://reddit.com/a", 0.8), hit("https://x.gov/a", 0.75), hit("https://b.com", 0.8)]
+    hits = [
+        hit("https://reddit.com/a", 0.8),
+        hit("https://x.gov/a", 0.75),
+        hit("https://b.com", 0.8),
+    ]
     picked = select(hits, known=set(), allowed_types=set(), start=None, end=None)
     assert [c.publisher for c in picked] == ["x.gov", "b.com", "reddit.com"]
 

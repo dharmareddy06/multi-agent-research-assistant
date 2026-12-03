@@ -3,6 +3,7 @@
 from app.graph.state import ResearchState
 
 DONE = ("completed", "failed", "skipped")
+MAX_REVIEW_CYCLES = 2
 
 
 def ready_tasks(tasks: list[dict], results: dict[str, dict]) -> list[dict]:
@@ -36,7 +37,8 @@ STAGES = ("planner", "researchers", "documents", "analyst", "fact_checker")
 def supervisor(state: ResearchState) -> str:
     stages = state["stage_status"]
     if state["budget_exhausted"]:
-        return "finish"
+        # The report is the point of the run, so it is still written, but not reviewed.
+        return "writer" if stages.get("writer", "pending") == "pending" else "finish"
     for stage in STAGES:
         status = stages.get(stage, "pending")
         if status == "failed":
@@ -45,5 +47,13 @@ def supervisor(state: ResearchState) -> str:
             return stage
     if not state["evidence_sufficient"] and state["research_round"] < state["max_rounds"]:
         return "prepare_followup"
-    # Phase 5 adds the writer and reviewer here.
-    return "finish"
+    for stage in ("writer", "reviewer"):
+        status = stages.get(stage, "pending")
+        if status == "failed":
+            return "finish"
+        if status == "pending":
+            return stage
+    review = state["review_result"]
+    if review.get("approved") or state["review_cycles"] >= MAX_REVIEW_CYCLES:
+        return "finish"
+    return "prepare_revision"

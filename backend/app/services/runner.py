@@ -156,7 +156,7 @@ class ResearchRunner:
         final = await build_graph(ctx).ainvoke(
             initial_state(project), {"max_concurrency": MAX_PARALLEL, "recursion_limit": 120}
         )
-        if "failed" in final["stage_status"].values():
+        if any(s == "failed" for k, s in final["stage_status"].items() if k != "writer"):
             return "failed", final["error"]
         unfinished = sum(r["status"] != "completed" for r in final["task_results"].values())
         total, notes = len(final["tasks"]), []
@@ -168,7 +168,14 @@ class ResearchRunner:
         if missing := len(final["unsupported_roots"]):
             notes.append(f"{missing} of {planned} research questions have no supported answer.")
         notes += final["notes"].values()
-        return "researched", " ".join(notes) or None
+        error = " ".join(notes) or None
+        if final["stage_status"].get("writer") != "completed":
+            return "researched", error
+        if final["review_result"].get("approved") and not error:
+            return "completed", None
+        if not final["review_result"].get("approved"):
+            error = " ".join([*notes, "The report did not pass review."])
+        return "completed_with_limitations", error
 
     async def _finish(self, project_id, status, error, recorder: Recorder) -> None:
         async with self._sessions() as session:
@@ -179,7 +186,9 @@ class ResearchRunner:
                 .values(status=status, error=error, finished_at=datetime.now(UTC))
             )
             await session.commit()
-        kind = {"researched": "completed"}.get(status, status)
+        kind = {"researched": "completed", "completed_with_limitations": "completed"}.get(
+            status, status
+        )
         await recorder.emit(f"research_{kind}", status=status, error=error)
 
 

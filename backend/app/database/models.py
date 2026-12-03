@@ -52,9 +52,7 @@ class ResearchProject(Base):
     error: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Source(Base):
@@ -63,9 +61,7 @@ class Source(Base):
         UniqueConstraint("project_id", "canonical_url", name="uq_sources_project_url"),
         UniqueConstraint("project_id", "content_hash", name="uq_sources_project_content"),
         Index("ix_sources_canonical_url", "canonical_url"),
-        CheckConstraint(
-            "url IS NOT NULL OR document_id IS NOT NULL", name="ck_sources_origin"
-        ),
+        CheckConstraint("url IS NOT NULL OR document_id IS NOT NULL", name="ck_sources_origin"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -161,9 +157,7 @@ class ResearchEvent(Base):
     )
     event_type: Mapped[str] = mapped_column(Text)
     payload: Mapped[dict] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Document(Base):
@@ -180,9 +174,7 @@ class Document(Base):
     extracted_text: Mapped[str] = mapped_column(Text)
     # Start offset of each page in extracted_text. Empty when the format has no pages.
     page_starts: Mapped[list] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ProjectDocument(Base):
@@ -270,3 +262,38 @@ class ClaimEvidence(Base):
         ForeignKey("evidence.id", ondelete="CASCADE"), primary_key=True
     )
     stance: Mapped[str] = mapped_column(Text)
+
+
+class Report(Base):
+    """One version. Sections hold [C1]-style claim tokens; claim_map resolves them."""
+
+    __tablename__ = "reports"
+    __table_args__ = (
+        UniqueConstraint("project_id", "version", name="uq_reports_project_version"),
+        CheckConstraint(
+            "origin IN ('generated', 'edited', 'regenerated')", name="ck_reports_origin"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("research_projects.id", ondelete="CASCADE")
+    )
+    version: Mapped[int]
+    origin: Mapped[str] = mapped_column(Text)
+    sections: Mapped[list] = mapped_column(JSONB)  # [{id, heading, content}]
+    claim_map: Mapped[dict] = mapped_column(JSONB)  # {"C1": claim id}
+    review: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Citation(Base):
+    __tablename__ = "citations"
+    __table_args__ = (
+        UniqueConstraint("report_id", "claim_id", "evidence_id", name="uq_citations"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
+    claim_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("claims.id", ondelete="CASCADE"))
+    evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evidence.id", ondelete="CASCADE"))

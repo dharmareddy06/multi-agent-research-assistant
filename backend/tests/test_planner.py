@@ -121,7 +121,7 @@ def stages(*done, **other):
 
 ALL = ("planner", "researchers", "documents", "analyst", "fact_checker")
 BASE = {"evidence_sufficient": True, "budget_exhausted": False, "research_round": 0,
-        "max_rounds": 1}  # fmt: skip
+        "max_rounds": 1, "review_result": {}, "review_cycles": 0}  # fmt: skip
 
 
 @pytest.mark.parametrize(
@@ -134,10 +134,23 @@ BASE = {"evidence_sufficient": True, "budget_exhausted": False, "research_round"
         (stages(*ALL[:3]), "analyst"),
         (stages(*ALL[:4]), "fact_checker"),
         (stages(*ALL[:3], analyst="failed"), "finish"),
-        (stages(*ALL), "finish"),
+        (stages(*ALL), "writer"),
+        (stages(*ALL, "writer"), "reviewer"),
+        (stages(*ALL, writer="failed"), "finish"),
+        (stages(*ALL, "writer", "reviewer") | {"review_result": {"approved": True}}, "finish"),
+        (
+            stages(*ALL, "writer", "reviewer") | {"review_result": {"approved": False}},
+            "prepare_revision",
+        ),
+        (
+            stages(*ALL, "writer", "reviewer")
+            | {"review_result": {"approved": False}, "review_cycles": 2},
+            "finish",
+        ),
         (stages(*ALL) | {"evidence_sufficient": False}, "prepare_followup"),
-        (stages(*ALL) | {"evidence_sufficient": False, "research_round": 1}, "finish"),
-        (stages(*ALL[:2]) | {"budget_exhausted": True}, "finish"),
+        (stages(*ALL) | {"evidence_sufficient": False, "research_round": 1}, "writer"),
+        (stages(*ALL[:2]) | {"budget_exhausted": True}, "writer"),
+        (stages(*ALL[:2], "writer") | {"budget_exhausted": True}, "finish"),
     ],
 )
 def test_supervisor(state, expected):

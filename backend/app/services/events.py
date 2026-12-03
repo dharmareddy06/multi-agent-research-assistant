@@ -59,9 +59,7 @@ class Recorder:
     async def emit(self, event_type: str, **payload) -> None:
         async with self._lock, self._sessions() as session:
             session.add(
-                ResearchEvent(
-                    project_id=self._project_id, event_type=event_type, payload=payload
-                )
+                ResearchEvent(project_id=self._project_id, event_type=event_type, payload=payload)
             )
             await session.commit()
         self._signal.wake(self._project_id)

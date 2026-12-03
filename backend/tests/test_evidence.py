@@ -17,7 +17,7 @@ from app.retrieval.embeddings import ModelError
 from app.retrieval.index import index_project
 from app.retrieval.search import Retriever, fuse
 from app.schemas.analysis import FactCheck
-from tests.fakes import auto_analysis, auto_check, hit
+from tests.fakes import FINISHED, auto_analysis, auto_check, hit
 from tests.test_planner import objective
 from tests.test_workflow import TaskSearch, create, event_types, run
 
@@ -127,7 +127,9 @@ def test_chunks_never_cross_pages():
         assert {f"page{c.page - 1}"} == {w for w in body[c.start : c.end].split() if "page" in w}
 
 
-@pytest.mark.parametrize("noise", ["| - | - |\n" * 200, "[a](http://x.com/y) " * 100, "x" * 5000, ""])
+@pytest.mark.parametrize(
+    "noise", ["| - | - |\n" * 200, "[a](http://x.com/y) " * 100, "x" * 5000, ""]
+)
 def test_noise_is_not_indexed(noise):
     assert chunk(noise) == []
 
@@ -178,7 +180,9 @@ def test_fuse_rewards_agreement():
 
 
 async def indexed(client, app, search, llm, pages, **config):
-    pid = await create(client, llm, objective(1), objective(2), **({"research_depth": "quick"} | config))
+    pid = await create(
+        client, llm, objective(1), objective(2), **({"research_depth": "quick"} | config)
+    )
     urls = [f"https://s{n}.com/" for n in range(len(pages))]
     search.by_query["query 1"] = [hit(u) for u in urls]
     search.texts = dict(zip(urls, pages, strict=True))
@@ -367,7 +371,7 @@ async def test_one_failed_analysis_is_disclosed(client, app, llm):
 
     llm.responses["Analysis"] = flaky
     activity = await run(client, app, await create(client, llm, research_depth="quick"))
-    assert activity["status"] == "researched"
+    assert activity["status"] in FINISHED
     assert "Analysis failed for 1 tasks. rate limit" in activity["error"]
 
 
@@ -401,7 +405,7 @@ async def test_token_budget_stops_the_run(client, app, llm):
 
     llm.generate = costly
     activity = await run(client, app, await create(client, llm))
-    assert activity["status"] == "researched" and "token budget" in activity["error"]
+    assert activity["status"] in FINISHED and "token budget" in activity["error"]
     names = [r["agent_name"] for r in activity["runs"]]
     assert names.count("analyst") == 1 and names.count("fact_checker") == 1
 
@@ -472,7 +476,7 @@ async def test_useless_followups_end_the_loop(client, app, llm):
         ]
     }
     activity = await run(client, app, await create(client, llm))
-    assert len(activity["tasks"]) == 3 and activity["status"] == "researched"
+    assert len(activity["tasks"]) == 3 and activity["status"] in FINISHED
 
 
 async def test_rerun_replaces_claims(client, app, llm):

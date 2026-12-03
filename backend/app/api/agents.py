@@ -48,8 +48,7 @@ async def activity(project: Project, session: Session):
                 .where(ResearchTask.project_id == project.id)
                 .group_by(TaskSource.task_id)
             )
-        )
-        .all()
+        ).all()
     )
     rows = await session.scalars(
         select(ResearchTask)

@@ -9,6 +9,7 @@ const PROGRESS = [
   "agent_failed",
   "plan_created",
   "task_skipped",
+  "report_created",
 ];
 const TERMINAL = ["research_completed", "research_failed", "research_cancelled"];
 

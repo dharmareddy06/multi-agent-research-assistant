@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.llm.base import LLMError
 from app.tools.base import SearchError
-from tests.fakes import FakeSearch, hit
+from tests.fakes import FINISHED, FakeSearch, hit
 from tests.test_planner import objective, plan
 
 QUERY = "How is generative AI changing software engineering?"
@@ -61,12 +61,17 @@ async def event_types(client, pid, after=None):
 async def test_full_run(client, app, llm):
     pid = await create(client, llm)
     activity = await run(client, app, pid)
-    assert activity["status"] == "researched" and activity["error"] is None
+    assert activity["status"] in FINISHED and activity["error"] is None
     assert (activity["tasks_completed"], activity["tasks_total"]) == (3, 3)
     assert [t["sources"] for t in activity["tasks"]] == [1, 1, 1]
     names = [r["agent_name"] for r in activity["runs"]]
     assert names == (
-        ["planner"] + ["web_researcher"] * 3 + ["indexer"] + ["analyst"] * 3 + ["fact_checker"] * 3
+        ["planner"]
+        + ["web_researcher"] * 3
+        + ["indexer"]
+        + ["analyst"] * 3
+        + ["fact_checker"] * 3
+        + ["writer", "reviewer"]
     )
     assert all(r["status"] == "completed" and r["output"] for r in activity["runs"])
     assert len((await client.get(f"/api/research/{pid}/sources")).json()) == 3
@@ -104,7 +109,7 @@ async def test_failed_task_skips_dependents_only(client, app, llm, search):
     activity = await run(client, app, pid)
     assert [t["status"] for t in activity["tasks"]] == ["failed", "skipped", "skipped", "completed"]
     assert activity["tasks"][0]["error"] == "limit reached"
-    assert activity["status"] == "researched" and "3 of 4" in activity["error"]
+    assert activity["status"] in FINISHED and "3 of 4" in activity["error"]
 
 
 async def test_unexpected_error_stays_in_its_task(client, app, llm, search):
@@ -168,9 +173,7 @@ async def test_source_limit_is_shared_with_spares_to_high_priority(client, app, 
 
 
 async def test_news_search_only_when_planned(client, app, llm, search):
-    pid = await create(
-        client, llm, objective(1, source_types=["news"]), objective(2), objective(3)
-    )
+    pid = await create(client, llm, objective(1, source_types=["news"]), objective(2), objective(3))
     await run(client, app, pid)
     assert sorted(search.order) == [
         ("query 1", "general"), ("query 1", "news"), ("query 2", "general"), ("query 3", "general")
@@ -181,7 +184,7 @@ async def test_rerun_replaces_the_plan_and_keeps_sources(client, app, llm, searc
     pid = await create(client, llm)
     await run(client, app, pid)
     activity = await run(client, app, pid)
-    assert activity["tasks_total"] == 3 and len(activity["runs"]) == 11
+    assert activity["tasks_total"] == 3 and len(activity["runs"]) == 13
     assert [t["sources"] for t in activity["tasks"]] == [1, 1, 1]
     assert len(search.extracted) == 3
     assert (await event_types(client, pid)).count("research_started") == 1
@@ -200,7 +203,7 @@ async def test_earlier_sources_do_not_starve_a_new_plan(client, app, llm, search
 async def test_task_without_sources_is_disclosed(client, app, llm, search):
     search.by_query["query 2"] = []
     activity = await run(client, app, await create(client, llm))
-    assert activity["status"] == "researched"
+    assert activity["status"] in FINISHED
     assert "1 of 3 research tasks found no usable sources" in activity["error"]
 
 
@@ -227,7 +230,7 @@ async def test_cancel(client, app, llm, search):
     assert "running" not in {r["status"] for r in activity["runs"]}
     assert (await event_types(client, pid))[-1] == "research_cancelled"
     search.gate.set()
-    assert (await run(client, app, pid))["status"] == "researched"  # it can run again
+    assert (await run(client, app, pid))["status"] in FINISHED  # it can run again
 
 
 async def test_cancel_right_after_start(client, app, llm):

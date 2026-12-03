@@ -101,3 +101,41 @@ aside { display: grid; gap: 2.5rem; align-content: start; min-width: 0; }
 .passages blockquote { margin-top: 0.75rem; padding: 0.25rem 1rem; border-left: 0.5rem solid var(--marker); background: var(--sheet); }
 .passages .stance-contradicts blockquote { border-color: var(--alert); }
 .passages .stance-context blockquote { border-color: var(--line); }
+
+a.primary { display: inline-block; text-decoration: none; }
+.report main { min-width: 0; max-width: 46rem; }
+.report h1 { font-size: clamp(1.5rem, 4vw, 2.25rem); line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.5rem; }
+.report-layout { display: grid; gap: 2rem; margin-top: 2rem; }
+.report-section { scroll-margin-top: 1rem; }
+.report-section h2 { margin-top: 2.5rem; font-size: 1.375rem; font-weight: 700; }
+.report-section h3 { margin-top: 1.75rem; font-size: 1.125rem; font-weight: 700; }
+.report-section p, .report-section ul, .report-section ol { margin-top: 0.75rem; }
+.report-section ul { list-style: disc; padding-left: 1.25rem; }
+.report-section ol { list-style: decimal; padding-left: 1.5rem; }
+.report-section .actions { margin-top: 0.5rem; }
+.cite { color: var(--cobalt); text-decoration: none; font-size: 0.8em; vertical-align: super; }
+.cite:hover, .cite:focus-visible { text-decoration: underline; }
+.toc summary { font-weight: 700; cursor: pointer; }
+.toc ol { margin-top: 0.5rem; display: grid; gap: 0.25rem; font-size: 0.9375rem; }
+.toc .level-3 { padding-left: 1rem; }
+.toc a { color: var(--ink); }
+.references li { margin-top: 0.5rem; scroll-margin-top: 1rem; }
+.references li:target { background: var(--marker); }
+.editor { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+.editor label { font-weight: 600; font-size: 0.9375rem; }
+.editor textarea, .editor input { width: 100%; padding: 0.5rem 0.625rem; background: var(--sheet); border: 1px solid var(--muted); border-radius: 3px; font: inherit; }
+.claim-list { max-height: 16rem; overflow: auto; list-style: none !important; padding: 0 !important; }
+.claim-list li { padding: 0.25rem 0; }
+@media (min-width: 60rem) {
+  .report-layout { grid-template-columns: 15rem minmax(0, 1fr); }
+  .toc { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow: auto; }
+}
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .report-layout { display: block; margin: 0; }
+  .report main { max-width: none; }
+  .cite { color: inherit; }
+  .report-section { break-inside: auto; }
+  .report-section h2, .report-section h3 { break-after: avoid; }
+}

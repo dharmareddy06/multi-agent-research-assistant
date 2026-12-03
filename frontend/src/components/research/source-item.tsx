@@ -38,7 +38,7 @@ export function SourceItem({ projectId, source: s }: { projectId: string; source
 
   const safe = s.url !== null && /^https?:\/\//i.test(s.url);
   return (
-    <li>
+    <li id={`source-${s.id}`}>
       <h3>
         {safe ? (
           <a className="plain" href={s.url!} target="_blank" rel="noopener noreferrer">

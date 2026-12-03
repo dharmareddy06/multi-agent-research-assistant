@@ -4,7 +4,7 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 
 ## Status
 
-**Phase 4 of 6 is complete.** Agents plan the research, search the web and your documents, extract claims, and check each claim against exact passages from saved sources. Reports are not written yet.
+**Phase 5 of 6 is complete.** Agents plan the research, search the web and your documents, check each claim against exact passages from saved sources, and write a cited research report that a reviewer agent checks.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -12,8 +12,8 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 | 2. Web research | Search, page extraction, source metadata | Done |
 | 3. Agent orchestration | Planner, parallel researchers, supervisor | Done |
 | 4. Evidence intelligence | Documents, retrieval, claims, fact checking | Done |
-| 5. Report generation | Report writer, reviewer, quality checks | Next |
-| 6. Production | Recovery, login, evaluation, deployment | Planned |
+| 5. Report generation | Report writer, reviewer, quality checks | Done |
+| 6. Production | Recovery, login, evaluation, deployment | Next |
 
 > **Run it on localhost only.** There is no login yet, and the default database password is for local development.
 
@@ -26,6 +26,8 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 - Search all sources by meaning and by keyword, and rerank the results with models that run on your computer.
 - Extract claims, each with a quote that must exist word for word in a saved source.
 - Check every claim against all collected sources, and search again for questions left without support.
+- Write a report in 11 sections with numbered citations, review it, and revise it up to twice.
+- Read the report with a table of contents, follow each citation to its source, edit or rewrite sections, download Markdown, or print to PDF.
 - Watch progress live, cancel a run, or run it again. Events are saved and replayed after a reconnect.
 - Search the web and news with Tavily, and extract the text of each page.
 - Recognize duplicates by URL or identical text.
@@ -126,6 +128,10 @@ With the backend running, interactive documentation is at http://localhost:8000/
 | GET | `/api/research/{id}/sources` | List sources |
 | GET | `/api/research/{id}/sources/{source_id}` | Get a source with its full text |
 | GET | `/api/research/{id}/evidence` | Claims with their exact passages |
+| GET | `/api/research/{id}/report` | Latest report version |
+| PATCH | `/api/research/{id}/report/sections/{section_id}` | Edit a section (new version) |
+| POST | `/api/research/{id}/report/sections/{section_id}/regenerate` | Rewrite a section with AI (new version) |
+| GET | `/api/research/{id}/report/export?format=md` | Download Markdown |
 | POST | `/api/documents/upload` | Upload a document |
 | GET | `/api/documents` | List documents |
 | DELETE | `/api/documents/{id}` | Delete a document no question uses |
@@ -203,12 +209,23 @@ uv run --directory backend python ../evaluation/agents/fact_check.py  # real Gro
 
 Both use small sets of invented passages, and the relevance threshold was tuned on the first, so their high scores do not predict results on real pages. The measures of the workflow comparison are simple (source counts, publishers, keyword coverage) and do not judge accuracy. One question has been measured so far, which is too few to say whether the workflow beats the baseline.
 
+## How reports are written
+
+The writer receives only verified and partly supported claims, and cites them as `[C3]`. Code turns those into numbered references and writes five sections itself from stored records: objectives, methodology, conflicting evidence, limitations and references.
+
+Before review, code checks every written section. A section fails if it cites a claim that does not exist, has a paragraph without a citation, states a number that no cited claim states, or contains links or HTML. A failure prevents approval. The reviewer can ask for a rewrite, a fresh fact check of cited claims, or a new search. The report is revised at most twice, and unresolved issues are listed under Research limitations.
+
+Edited and rewritten sections must pass the same check. PDF export uses the browser's print dialog.
+
 ## Known limits
 
-- A standard run can take 10 to 15 minutes at 8,000 Groq tokens per minute, and uses about 40,000 tokens.
+- A standard run can take 15 to 20 minutes at 8,000 Groq tokens per minute.
 - The first run downloads about 200 MB of models. Indexing many pages can take several minutes on a small computer.
 - Scanned PDFs have no text and need OCR first. DOCX files have no page numbers.
-- The same claim can appear under more than one task.
+- The citation check can only compare numbers and citations. It cannot tell whether a sentence matches the meaning of the claim it cites: that is the reviewer's job, and it can miss things.
+- There is no report feedback yet.
+- In real runs the reviewer has so far never approved a report: it still finds wording that is stronger than single-source evidence. Such reports finish as "completed with limitations" and list the unresolved issues.
+- A paragraph needs attribution only once for all its partly supported claims, so one sentence in it can still sound more certain than its source.
 - Sources that copy one another count as independent if their publishers differ.
 - Text saved before Phase 4 was not cleaned, so old pages can be noisier.
 - A dependent task waits for its prerequisite but does not read its findings yet.

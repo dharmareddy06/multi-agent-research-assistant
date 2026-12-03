@@ -2,6 +2,7 @@ import type {
   Activity,
   LLMTest,
   ResearchCreate,
+  Report,
   ResearchDocument,
   ResearchProject,
   Source,
@@ -65,5 +66,23 @@ export const api = {
     return request<ResearchDocument>("/api/documents/upload", { method: "POST", body });
   },
   deleteDocument: (id: string) => request<void>(`/api/documents/${id}`, { method: "DELETE" }),
+  report: (id: string, signal?: AbortSignal) =>
+    request<Report>(`/api/research/${encodeURIComponent(id)}/report`, { signal }),
+  editSection: (id: string, section: string, content: string) =>
+    request<Report>(`/api/research/${encodeURIComponent(id)}/report/sections/${section}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    }),
+  regenerateSection: (id: string, section: string, instruction: string) =>
+    request<Report>(
+      `/api/research/${encodeURIComponent(id)}/report/sections/${section}/regenerate`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instruction }),
+      },
+    ),
+  exportUrl: (id: string) => `${BASE}/api/research/${encodeURIComponent(id)}/report/export?format=md`,
   testLLM: () => request<LLMTest>("/api/system/llm-test", { method: "POST" }),
 };

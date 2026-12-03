@@ -126,3 +126,37 @@ export type TaskEvidence = {
   gaps: string[];
   claims: Claim[];
 };
+
+export type ReportSection = {
+  id: string;
+  heading: string;
+  level: number;
+  editable: boolean;
+  content: string;
+  display: string;
+};
+
+export type Reference = {
+  number: number;
+  source_id: string;
+  title: string;
+  publisher: string;
+  url: string | null;
+  published_at: string | null;
+  retrieved_at: string;
+  pages: number[];
+};
+
+export type ReviewIssue = { type: string; section: string; description: string; instruction: string };
+
+export type Report = {
+  id: string;
+  version: number;
+  versions: number;
+  origin: "generated" | "edited" | "regenerated";
+  created_at: string;
+  review: { approved: boolean; issues: ReviewIssue[] } | null;
+  sections: ReportSection[];
+  references: Reference[];
+  claims: { token: string; statement: string; status: string }[];
+};

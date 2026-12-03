@@ -78,7 +78,11 @@ def auto_analysis(prompt):
     quote = first_words(p["text"])
     return {
         "claims": [
-            {"statement": "A claim", "kind": "fact", "evidence": [{"passage": p["id"], "quote": quote}]}
+            {
+                "statement": "A claim",
+                "kind": "fact",
+                "evidence": [{"passage": p["id"], "quote": quote}],
+            }
         ],
         "contradictions": [],
         "gaps": [],
@@ -111,5 +115,26 @@ def auto_llm():
             "Analysis": auto_analysis,
             "FactCheck": auto_check,
             "FollowupPlan": {"queries": []},
+            "SectionDraft": auto_section,
+            "SynthesisDraft": auto_synthesis,
+            "ReviewDraft": {"approved": True, "issues": []},
         }
     )
+
+
+FINISHED = ("completed", "completed_with_limitations")
+
+
+def _first_claim(prompt):
+    data = json.loads(prompt)
+    return data["claims"][0]["id"] if data["claims"] else "C1"
+
+
+def auto_section(prompt):
+    return {"text": f"One source reports this finding [{_first_claim(prompt)}]."}
+
+
+def auto_synthesis(prompt):
+    token = _first_claim(prompt)
+    return {k: f"One source reports the {k} points to the evidence [{token}]." for k in
+            ("summary", "background", "comparative", "outlook", "conclusion")}  # fmt: skip

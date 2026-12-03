@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import UTC, date, datetime
 
@@ -10,6 +11,7 @@ from app.database.models import (
     Claim,
     ClaimEvidence,
     Evidence,
+    Report,
     ResearchTask,
     Source,
     SourceChunk,
@@ -94,7 +96,13 @@ async def analyze_task(
             )
             saved += 1
         await session.commit()
-    await _save_analysis(sessions, task_id, result.data.contradictions, result.data.gaps)
+    # Contradictions name passages as P1, P2; readers need the publisher instead.
+    names = {key: p.publisher for key, p in labelled.items()}
+    contradictions = [
+        re.sub(r"\bP\d+\b", lambda m: names.get(m[0], m[0]), text)
+        for text in result.data.contradictions
+    ]
+    await _save_analysis(sessions, task_id, contradictions, result.data.gaps)
     summary = {"claims": saved, "passages": len(passages), "quotes_rejected": rejected}
     return summary, result.input_tokens + result.output_tokens
 
@@ -259,6 +267,7 @@ async def check_task(
 
 
 async def clear_evidence(session: AsyncSession, project_id: uuid.UUID) -> None:
+    await session.execute(delete(Report).where(Report.project_id == project_id))
     await session.execute(delete(Claim).where(Claim.project_id == project_id))
     await session.execute(
         delete(Evidence).where(

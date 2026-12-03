@@ -22,4 +22,7 @@ class ResearchState(TypedDict):
     evidence_sufficient: bool
     budget_exhausted: bool
     notes: Annotated[dict[str, str], merge_by_id]  # limitations to disclose
+    rewrite: dict[str, str]  # report sections to write again, with instructions; empty: all
+    review_result: dict
+    review_cycles: int
     error: str | None

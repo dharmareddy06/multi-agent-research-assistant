@@ -7,6 +7,7 @@ import pymupdf
 import pytest
 from sqlalchemy import text
 
+from tests.fakes import FINISHED
 from tests.test_evidence import assert_traceable, get_evidence, prose
 from tests.test_planner import objective
 from tests.test_workflow import QUERY, TaskSearch, run
@@ -164,7 +165,7 @@ async def test_document_only_research_gives_page_level_evidence(client, app, llm
     doc = (await upload(client, "Energy.pdf", data)).json()["id"]
     pid = (await ask(client, llm, [doc], include_web=False)).json()["id"]
     activity = await run(client, app, pid)
-    assert activity["status"] == "researched" and search.order == []
+    assert activity["status"] in FINISHED and search.order == []
     names = [r["agent_name"] for r in activity["runs"]]
     assert "document_researcher" in names and "web_researcher" not in names
     claims = [c for t in await get_evidence(client, pid) for c in t["claims"]]
@@ -193,7 +194,7 @@ async def test_failed_web_search_still_uses_documents(client, app, llm, search):
         search.by_query[q] = SearchError("no credits")
     doc = (await upload(client, "a.txt", prose(8, "solar panels efficiency").encode())).json()["id"]
     activity = await run(client, app, (await ask(client, llm, [doc])).json()["id"])
-    assert activity["status"] == "researched" and "did not complete" in activity["error"]
+    assert activity["status"] in FINISHED and "did not complete" in activity["error"]
 
 
 async def test_irrelevant_document_fails_clearly(client, app, llm):

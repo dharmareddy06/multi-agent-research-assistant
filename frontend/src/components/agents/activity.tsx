@@ -14,6 +14,8 @@ const STAGES = [
   ["document_researcher", "Search the documents"],
   ["analyst", "Analyze the evidence"],
   ["fact_checker", "Check the claims"],
+  ["writer", "Write the report"],
+  ["reviewer", "Review the report"],
 ] as const;
 
 function count(n: number, noun: string) {

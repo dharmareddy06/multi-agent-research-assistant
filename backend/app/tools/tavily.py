@@ -108,7 +108,9 @@ class TavilyProvider:
 
     async def _post(self, path: str, body: dict) -> dict:
         if not self.configured:
-            raise SearchError("No Tavily API key. Add TAVILY_API_KEY to .env, then restart the API.")
+            raise SearchError(
+                "No Tavily API key. Add TAVILY_API_KEY to .env, then restart the API."
+            )
         async for attempt in AsyncRetrying(
             stop=stop_after_attempt(self._attempts),
             wait=self._wait,

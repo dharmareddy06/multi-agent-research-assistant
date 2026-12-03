@@ -11,7 +11,9 @@ import { api } from "@/services/api";
 import type { ResearchProject } from "@/types/api";
 
 const STATUS: Record<string, string> = {
-  researched: "Research finished. Claims and sources are ready.",
+  researched: "Research finished, but no report was written.",
+  completed: "Research finished. The report passed review.",
+  completed_with_limitations: "Research finished. The report has limitations, listed in it.",
   cancelled: "Research was cancelled. Sources already saved are kept.",
 };
 
@@ -113,6 +115,13 @@ export function SourceExplorer({ id }: { id: string }) {
                 </p>
               )}
             </div>
+            {status?.startsWith("completed") && (
+              <p>
+                <Link className="primary" href={`/research/${id}/report`}>
+                  Read the report
+                </Link>
+              </p>
+            )}
             {activity.data && <Activity data={activity.data} />}
             {evidence.error && <p className="alert">{evidence.error}</p>}
             {evidence.data && <EvidencePanel data={evidence.data} />}

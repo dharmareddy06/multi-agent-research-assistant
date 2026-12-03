@@ -46,9 +46,7 @@ async def create_project(session: AsyncSession, data: ResearchCreate) -> Researc
     return project
 
 
-async def list_projects(
-    session: AsyncSession, limit: int, offset: int
-) -> list[ResearchProject]:
+async def list_projects(session: AsyncSession, limit: int, offset: int) -> list[ResearchProject]:
     rows = await session.scalars(
         select(ResearchProject)
         .where(ResearchProject.user_id == DEFAULT_USER_ID)

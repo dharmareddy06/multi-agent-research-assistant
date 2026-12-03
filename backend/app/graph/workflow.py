@@ -14,6 +14,7 @@ from app.agents.supervisor import STAGES, blocked_tasks, ready_tasks, supervisor
 from app.database.models import Claim, ResearchProject, ResearchTask, Source, TaskSource
 from app.graph.state import ResearchState
 from app.llm.base import LLMError, LLMProvider
+from app.research.citation_manager import TOKEN
 from app.retrieval.embeddings import Embedder, ModelError
 from app.retrieval.index import index_project
 from app.retrieval.search import Retriever
@@ -21,6 +22,14 @@ from app.services.collection import collect_sources, run_limit
 from app.services.documents import attach_documents
 from app.services.events import Recorder
 from app.services.evidence import analyze_task, check_task
+from app.services.reports import (
+    SYNTHESIS,
+    latest,
+    load,
+    review_report,
+    save_version,
+    write_sections,
+)
 from app.tools.base import SearchError, SearchProvider
 
 log = logging.getLogger(__name__)
@@ -29,7 +38,9 @@ log = logging.getLogger(__name__)
 MAX_ROUNDS = {"quick": 0, "standard": 1, "comprehensive": 2}
 FOLLOWUP_SOURCES = 3  # per follow-up task
 # Claims that were never checked are worthless, so the analyst may not use the whole budget.
-ANALYST_SHARE = 0.55
+ANALYST_SHARE = 0.45
+# Writing and review need what is left after checking.
+CHECKER_SHARE = 0.75
 USABLE = ("verified", "partially_supported")
 
 
@@ -282,7 +293,7 @@ def build_graph(ctx: RunContext):
             "fact_checker",
             check_task,
             before,
-            ctx.token_budget,
+            ctx.token_budget * CHECKER_SHARE,
         )
         roots = {t["id"]: t["root"] for t in state["tasks"]}
         async with ctx.sessions() as session:
@@ -299,7 +310,7 @@ def build_graph(ctx: RunContext):
             "evidence_sufficient": not missing,
             "budget_exhausted": stopped
             or "budget" in state["notes"]
-            or ctx.spent >= ctx.token_budget,
+            or ctx.spent >= ctx.token_budget * CHECKER_SHARE,
             "notes": limits("fact checking", errors, stopped),
         }
         if errors and len(errors) == len(done) - len(before) and state["research_round"] == 0:
@@ -390,6 +401,115 @@ def build_graph(ctx: RunContext):
             "stage_status": dict.fromkeys(STAGES[1:], "pending"),
         }
 
+    async def writer(state: ResearchState) -> dict:
+        try:
+            async with recorder.agent("writer") as run:
+                async with ctx.sessions() as session:
+                    current = await latest(session, project.id)
+                    material, claim_map = await load(session, project.id)
+                kept = (
+                    {}
+                    if current is None or not state["rewrite"]
+                    else {s["id"]: s["content"] for s in current.sections}
+                )
+                sections, run.tokens, by_code = await write_sections(
+                    ctx.llm, material, kept, state["rewrite"]
+                )
+                ctx.spent += run.tokens
+                async with ctx.sessions() as session:
+                    row = await save_version(
+                        session, material, claim_map, sections, "generated", by_code=by_code
+                    )
+                run.output = {"version": row.version, "sections": len(sections)}
+        except LLMError as exc:
+            return {
+                "stage_status": {"writer": "failed"},
+                "notes": {"writer": f"The report could not be written. {exc}"},
+            }
+        await recorder.emit("report_created", version=row.version)
+        return {"stage_status": {"writer": "completed"}, "rewrite": {}}
+
+    async def reviewer(state: ResearchState) -> dict:
+        cycles = state["review_cycles"] + 1
+        if ctx.spent >= ctx.token_budget:
+            return {
+                "stage_status": {"reviewer": "completed"},
+                "review_cycles": cycles,
+                "review_result": {"approved": False, "issues": []},
+                "budget_exhausted": True,
+                "notes": {
+                    "budget": "The token budget was used up, so the report was not reviewed."
+                },
+            }
+        try:
+            async with recorder.agent("reviewer") as run:
+                async with ctx.sessions() as session:
+                    row = await latest(session, project.id)
+                    material, _ = await load(session, project.id, row.claim_map)
+                    sections = {s["id"]: s["content"] for s in row.sections}
+                    result, run.tokens = await review_report(ctx.llm, material, sections)
+                    ctx.spent += run.tokens
+                    row.review = result
+                    await session.commit()
+                run.output = {"approved": result["approved"], "issues": len(result["issues"])}
+        except LLMError as exc:
+            return {
+                "stage_status": {"reviewer": "completed"},
+                "review_cycles": cycles,
+                "review_result": {"approved": False, "issues": []},
+                "notes": {"reviewer": f"The report was not reviewed. {exc}"},
+            }
+        return {
+            "stage_status": {"reviewer": "completed"},
+            "review_cycles": cycles,
+            "review_result": result,
+        }
+
+    async def prepare_revision(state: ResearchState) -> dict:
+        """Sends each review issue to the earliest stage that can fix it."""
+        issues = state["review_result"]["issues"]
+        rewrite = {i["section"]: i["instruction"][:300] for i in issues if i["type"] == "writing"}
+        roots = {
+            i["section"].removeprefix("findings-")
+            for i in issues
+            if i["type"] == "missing_evidence" and i["section"].startswith("findings-")
+        }
+        stages = {"writer": "pending", "reviewer": "pending"}
+        update_: dict = {"notes": {}}
+        if roots and use_web and state["research_round"] < state["max_rounds"]:
+            update_ |= {"unsupported_roots": sorted(roots), "evidence_sufficient": False}
+        else:
+            for i in issues:
+                if i["type"] == "missing_evidence":
+                    rewrite[i["section"]] = "Say clearly that the evidence does not answer this."
+                    update_["notes"][f"gap {i['section']}"] = i["description"][:300]
+        doubted = [i["section"] for i in issues if i["type"] == "verification"]
+        if doubted:
+            async with ctx.sessions() as session:
+                row = await latest(session, project.id)
+                texts = {s["id"]: s["content"] for s in row.sections}
+                tokens = {t for sid in doubted for t in TOKEN.findall(texts.get(sid, ""))}
+                ids = [uuid.UUID(row.claim_map[t]) for t in tokens if t in row.claim_map]
+                tasks = set(
+                    await session.scalars(
+                        update(Claim)
+                        .where(Claim.id.in_(ids))
+                        .values(verification_status="unchecked", issues=[])
+                        .returning(Claim.task_id)
+                    )
+                )
+                await session.commit()
+            keys = {t["key"] for t in state["tasks"] if uuid.UUID(t["id"]) in tasks}
+            update_["checked_tasks"] = [k for k in state["checked_tasks"] if k not in keys]
+            stages["fact_checker"] = "pending"
+            rewrite |= {sid: "Rewrite using only claims that passed checking." for sid in doubted}
+        # Changed findings change the synthesis too.
+        if any(s.startswith("findings-") for s in rewrite) or roots:
+            rewrite |= {s: rewrite.get(s, "") for s in SYNTHESIS}
+        for key in roots:
+            rewrite.setdefault(f"findings-{key}", "Use the new evidence.")
+        return update_ | {"rewrite": rewrite or {"summary": ""}, "stage_status": stages}
+
     async def set_task(task_id: uuid.UUID, status: str, error: str | None = None) -> None:
         async with ctx.sessions() as session:
             await session.execute(
@@ -415,7 +535,7 @@ def build_graph(ctx: RunContext):
     graph.add_node("researcher", researcher)
     graph.add_node("collect_results", collect_results)
     graph.add_edge(START, "supervisor")
-    nodes = [documents, analyst, fact_checker, prepare_followup]
+    nodes = [documents, analyst, fact_checker, prepare_followup, writer, reviewer, prepare_revision]
     for node in nodes:
         graph.add_node(node.__name__, node)
         graph.add_edge(node.__name__, "supervisor")
@@ -444,5 +564,8 @@ def initial_state(project: ResearchProject) -> ResearchState:
         "evidence_sufficient": False,
         "budget_exhausted": False,
         "notes": {},
+        "rewrite": {},
+        "review_result": {},
+        "review_cycles": 0,
         "error": None,
     }

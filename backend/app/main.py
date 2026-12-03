@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.api import agents, documents, evidence, research, sources, system
+from app.api import agents, documents, evidence, reports, research, sources, system
 from app.core.config import Settings, get_settings
 from app.database.session import make_engine
 from app.llm.base import LLMProvider
@@ -71,7 +71,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],
     )
     app.add_middleware(
@@ -87,6 +87,7 @@ def create_app(
     app.include_router(research.router)
     app.include_router(documents.router)
     app.include_router(evidence.router)
+    app.include_router(reports.router)
     app.include_router(agents.router)
     app.include_router(sources.router)
     app.include_router(system.router)

@@ -79,9 +79,7 @@ async def test_database_rejects_unknown_status(app):
 
     async with app.state.sessions() as session:
         session.add(
-            ResearchProject(
-                user_id=DEFAULT_USER_ID, title="t", query="q", config={}, status="nope"
-            )
+            ResearchProject(user_id=DEFAULT_USER_ID, title="t", query="q", config={}, status="nope")
         )
         with pytest.raises(IntegrityError):
             await session.commit()

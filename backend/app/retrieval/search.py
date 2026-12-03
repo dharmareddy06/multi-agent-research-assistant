@@ -76,9 +76,7 @@ class Retriever:
                 by_vector = list(
                     await session.scalars(
                         scoped(select(SourceChunk.id))
-                        .order_by(
-                            SourceChunk.embedding.cosine_distance(vector), SourceChunk.id
-                        )
+                        .order_by(SourceChunk.embedding.cosine_distance(vector), SourceChunk.id)
                         .limit(POOL)
                     )
                 )
