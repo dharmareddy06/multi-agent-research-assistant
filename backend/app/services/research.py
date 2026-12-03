@@ -4,7 +4,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import (
-    DEFAULT_USER_ID,
     Document,
     ProjectDocument,
     ResearchProject,
@@ -21,18 +20,20 @@ class UnknownDocument(Exception):
     pass
 
 
-async def create_project(session: AsyncSession, data: ResearchCreate) -> ResearchProject:
+async def create_project(
+    session: AsyncSession, user_id: uuid.UUID, data: ResearchCreate
+) -> ResearchProject:
     wanted = set(data.document_ids)
     found = set(
         await session.scalars(
-            select(Document.id).where(Document.user_id == DEFAULT_USER_ID, Document.id.in_(wanted))
+            select(Document.id).where(Document.user_id == user_id, Document.id.in_(wanted))
         )
     )
     if wanted - found:
         raise UnknownDocument
     project = ResearchProject(
         id=uuid.uuid4(),
-        user_id=DEFAULT_USER_ID,
+        user_id=user_id,
         title=make_title(data.query),
         query=data.query,
         config=data.model_dump(mode="json", by_alias=True, exclude={"query"}),
@@ -46,10 +47,12 @@ async def create_project(session: AsyncSession, data: ResearchCreate) -> Researc
     return project
 
 
-async def list_projects(session: AsyncSession, limit: int, offset: int) -> list[ResearchProject]:
+async def list_projects(
+    session: AsyncSession, user_id: uuid.UUID, limit: int, offset: int
+) -> list[ResearchProject]:
     rows = await session.scalars(
         select(ResearchProject)
-        .where(ResearchProject.user_id == DEFAULT_USER_ID)
+        .where(ResearchProject.user_id == user_id)
         .order_by(ResearchProject.created_at.desc(), ResearchProject.id)
         .limit(limit)
         .offset(offset)
@@ -57,9 +60,11 @@ async def list_projects(session: AsyncSession, limit: int, offset: int) -> list[
     return list(rows)
 
 
-async def get_project(session: AsyncSession, project_id: uuid.UUID) -> ResearchProject | None:
+async def get_project(
+    session: AsyncSession, user_id: uuid.UUID, project_id: uuid.UUID
+) -> ResearchProject | None:
     return await session.scalar(
         select(ResearchProject).where(
-            ResearchProject.id == project_id, ResearchProject.user_id == DEFAULT_USER_ID
+            ResearchProject.id == project_id, ResearchProject.user_id == user_id
         )
     )

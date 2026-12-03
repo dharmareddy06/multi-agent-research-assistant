@@ -1,6 +1,6 @@
 """Measures the fact checker on labelled claims. Makes real Groq calls (about 10,000 tokens).
 
-    uv run --directory backend python ../evaluation/agents/fact_check.py
+uv run --directory backend python ../evaluation/agents/fact_check.py
 """
 
 import asyncio

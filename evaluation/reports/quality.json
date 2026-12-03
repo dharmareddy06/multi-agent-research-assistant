@@ -1,0 +1,23 @@
+[
+  {
+    "question": "How is generative AI changing software engineering jobs in India?",
+    "version": 2,
+    "origin": "generated",
+    "written_sections": 8,
+    "sections_failing_checks": 0,
+    "sections_written_by_code": 1,
+    "claims_cited": 11,
+    "cited_claim_statuses": {
+      "partially_supported": 10,
+      "verified": 1
+    },
+    "citations": 13,
+    "untraceable_citations": 0,
+    "approved": false,
+    "review_issues": {
+      "writing": 3,
+      "missing_evidence": 1,
+      "verification": 1
+    }
+  }
+]

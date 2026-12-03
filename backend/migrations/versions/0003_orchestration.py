@@ -65,7 +65,10 @@ def upgrade() -> None:
             primary_key=True,
         ),
         sa.Column(
-            "source_id", sa.Uuid(), sa.ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
+            "source_id",
+            sa.Uuid(),
+            sa.ForeignKey("sources.id", ondelete="CASCADE"),
+            primary_key=True,
         ),
     )
     op.create_table(

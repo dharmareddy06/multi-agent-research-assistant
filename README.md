@@ -4,7 +4,7 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 
 ## Status
 
-**Phase 5 of 6 is complete.** Agents plan the research, search the web and your documents, check each claim against exact passages from saved sources, and write a cited research report that a reviewer agent checks.
+**Phase 6 of 6 is complete, except deployment.** Agents plan the research, search the web and your documents, check each claim against exact passages from saved sources, and write a cited report that a reviewer agent checks. Research runs in a background worker, continues after a crash, and is private to each invited account.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -13,12 +13,15 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 | 3. Agent orchestration | Planner, parallel researchers, supervisor | Done |
 | 4. Evidence intelligence | Documents, retrieval, claims, fact checking | Done |
 | 5. Report generation | Report writer, reviewer, quality checks | Done |
-| 6. Production | Recovery, login, evaluation, deployment | Next |
+| 6. Production | Recovery, worker, login, evaluation, observability | Done, except deployment |
 
-> **Run it on localhost only.** There is no login yet, and the default database password is for local development.
+> **Not ready for the public internet yet.** There is no deployment setup, the default database password is for local development, and cookies are only marked secure once you set `COOKIE_SECURE=true` behind HTTPS.
 
 ## What works now
 
+- Sign in to an account you were invited to. Each account sees only its own questions and documents.
+- Research runs in a background worker. If it stops mid-run, the next worker continues from the last finished step.
+- See your success rate, run time, tokens and per-agent failures and retries on the home page.
 - Save questions with a research depth, source limit and date range.
 - Plan research tasks with Groq, including dependencies between tasks.
 - Run up to three web researchers in parallel. A failed task skips only the tasks that depend on it.
@@ -35,7 +38,7 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 - Reuse pages fetched in the last 24 hours to save search credits.
 - Browse each source's passage, metadata, extracted text and original link.
 - Test the connection to Groq.
-- Compare the workflow with a single-search baseline on an evaluation set.
+- Compare four designs on an evaluation set: one search, one researcher, parallel researchers, and the full pipeline.
 
 ## Tech stack
 
@@ -44,13 +47,15 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Python 3.13, FastAPI, SQLAlchemy, Alembic |
 | Database | PostgreSQL 18 with pgvector, in Docker |
-| Orchestration | LangGraph |
+| Orchestration | LangGraph, with checkpoints saved in PostgreSQL |
+| Jobs and caching | Redis |
+| Sign-in | Argon2 password hashes, httpOnly session cookies |
 | Retrieval | Sentence Transformers (MiniLM embeddings and cross-encoder), run locally |
-| Document parsing | PyMuPDF, python-docx |
+| Document parsing | pypdf, python-docx |
 | Language model | Groq (`openai/gpt-oss-120b` by default) |
 | Web search | Tavily |
 
-Redis and Langfuse belong to later phases.
+Logs are JSON, with the question, run and agent on each line. Langfuse is not used.
 
 ## Setup
 
@@ -71,29 +76,45 @@ Copy-Item .env.example .env
 
 Add `GROQ_API_KEY` and `TAVILY_API_KEY` to `.env`. Git ignores this file. Never commit it.
 
-**3. Start the database and create its tables**
+**3. Start the database and Redis, and create the tables**
 
 ```powershell
 docker compose up -d --wait
 uv run --directory backend alembic upgrade head
 ```
 
-**4. Start the backend**
+**4. Create your account**
+
+There is no sign-up page. Accounts are created here, and the password is typed at a hidden prompt.
+
+```powershell
+uv run --directory backend python -m app.cli create-user you@example.com --adopt-local-data
+```
+
+`--adopt-local-data` gives the new account the questions and documents made before login existed. Leave it out for other people's accounts.
+
+**5. Start the backend and a worker**, each in its own terminal
 
 ```powershell
 uv run --directory backend python run.py
 ```
 
-**5. Start the frontend** in a second terminal, from the project folder
+```powershell
+uv run --directory backend python -m app.worker
+```
+
+More workers can run at once. With `JOB_MODE=inline`, the API runs research itself and no worker or Redis is needed.
+
+**6. Start the frontend** in another terminal, from the project folder
 
 ```powershell
 npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-**6. Open http://localhost:3000.** Use `localhost` rather than `127.0.0.1`, because the API accepts browser requests only from that address.
+**7. Open http://localhost:3000** and sign in. Use `localhost` rather than `127.0.0.1`, because the API accepts browser requests only from that address.
 
-To stop, press `Ctrl+C` in both terminals and run `docker compose stop`. Your data is kept. `docker compose down -v` deletes it.
+To stop, press `Ctrl+C` in each terminal and run `docker compose stop`. A worker stopped mid-run hands the run back, and the next worker continues it. Your data is kept. `docker compose down -v` deletes it.
 
 ## Settings
 
@@ -107,6 +128,13 @@ Set these in `.env`. [.env.example](.env.example) lists them all.
 | `LLM_PROVIDER` | `groq`, or `fake` for canned answers without a key |
 | `GROQ_TOKENS_PER_MINUTE` | Your Groq limit. The app waits to stay under it |
 | `RUN_TOKEN_BUDGET` | Most tokens one research run may use |
+| `JOB_MODE` | `worker` (research runs in `app.worker`) or `inline` (the API runs it) |
+| `REDIS_URL` | Redis for the job queue, live events and the search cache |
+| `WORKER_CONCURRENCY` | Runs one worker handles at once |
+| `MAX_RESUMES` | How often a stopped run is continued automatically before it waits for you |
+| `SEARCH_CACHE_HOURS` | How long search results are reused. 0 turns the cache off |
+| `COOKIE_SECURE` | `true` when served over HTTPS |
+| `LOG_LEVEL` | `INFO` by default |
 | `DATABASE_URL` | PostgreSQL connection |
 | `TEST_DATABASE_URL` | Database for tests. Its name must end in `_test` |
 
@@ -114,14 +142,18 @@ Starting research sends your question to Groq and the planned searches to Tavily
 
 ## API
 
-With the backend running, interactive documentation is at http://localhost:8000/docs.
+With the backend running, interactive documentation is at http://localhost:8000/docs. Every endpoint except signing in needs the session cookie.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
+| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/logout` | Sign out |
+| GET | `/api/auth/me` | The signed-in account |
 | POST | `/api/research` | Save a question |
 | GET | `/api/research` | List questions |
 | GET | `/api/research/{id}` | Get one question |
 | POST | `/api/research/{id}/start` | Start or rerun research |
+| POST | `/api/research/{id}/resume` | Continue an interrupted run from its last step |
 | POST | `/api/research/{id}/cancel` | Cancel a running job |
 | GET | `/api/research/{id}/events` | Live events (SSE) |
 | GET | `/api/research/{id}/agents` | Tasks and agent activity |
@@ -135,6 +167,7 @@ With the backend running, interactive documentation is at http://localhost:8000/
 | POST | `/api/documents/upload` | Upload a document |
 | GET | `/api/documents` | List documents |
 | DELETE | `/api/documents/{id}` | Delete a document no question uses |
+| GET | `/api/metrics` | Your runs and agents: success, time, tokens, failures, retries |
 | GET | `/api/system/status` | Check connections |
 | POST | `/api/system/llm-test` | Make one small language model call |
 
@@ -145,9 +178,11 @@ backend/
   app/
     agents/      Planner, analyst, fact checker and supervisor
     api/         HTTP endpoints
-    core/        Settings
+    cli.py       Account administration
+    worker.py    Background worker
+    core/        Settings, logging, passwords
     database/    Models and sessions
-    graph/       LangGraph workflow, including the researchers
+    graph/       LangGraph workflow and its checkpoints
     llm/         Language model providers
     research/    Source matching, classification and ranking
     retrieval/   Chunking, embeddings and hybrid search
@@ -162,13 +197,13 @@ frontend/src/
   hooks/
   services/      API client
   types/
-evaluation/      Question set and baseline comparison
+evaluation/      Design comparison, retrieval, fact checking, agent metrics, report quality
 infrastructure/  Database setup
 ```
 
 ## Checks
 
-The backend tests need the database running. They use simulated Groq and Tavily responses, so they spend no credits. **They drop and recreate every table in `TEST_DATABASE_URL`.**
+The backend tests need the database running, and the worker tests need Redis (they are skipped without it and use Redis database 15). They use simulated Groq and Tavily responses, so they spend no credits. **They drop and recreate every table in `TEST_DATABASE_URL`.**
 
 ```powershell
 uv run --directory backend ruff check .
@@ -194,10 +229,18 @@ A quote that is not in the stored source is discarded. Verified does not mean tr
 
 ## Evaluation
 
-[evaluation/run.py](evaluation/run.py) compares one plain search with the planned, parallel workflow. **It makes real Groq and Tavily calls.** It writes to the test database, so do not run the tests at the same time.
+[evaluation/run.py](evaluation/run.py) compares the blueprint's four designs: one search, one researcher, parallel researchers, and the full pipeline with checking and review. **It makes real Groq and Tavily calls.** The full pipeline uses about 60,000 tokens per question, so it runs only when named. It writes to the test database, so do not run the tests at the same time.
 
 ```powershell
 uv run --directory backend python ../evaluation/run.py --questions q01
+uv run --directory backend python ../evaluation/run.py --questions q01 --modes full
+```
+
+Two more read your saved research and make no API calls:
+
+```powershell
+uv run --directory backend python ../evaluation/agents/metrics.py   # agent failures, retries, time, tokens
+uv run --directory backend python ../evaluation/reports/check.py    # citations, checks and review of each report
 ```
 
 Run the backend tests or migrations on the test database once before the first evaluation. Two more evaluations measure single parts:
@@ -207,7 +250,7 @@ uv run --directory backend python ../evaluation/retrieval/run.py      # local, f
 uv run --directory backend python ../evaluation/agents/fact_check.py  # real Groq calls
 ```
 
-Both use small sets of invented passages, and the relevance threshold was tuned on the first, so their high scores do not predict results on real pages. The measures of the workflow comparison are simple (source counts, publishers, keyword coverage) and do not judge accuracy. One question has been measured so far, which is too few to say whether the workflow beats the baseline.
+Both use small sets of invented passages, and the relevance threshold was tuned on the first, so their high scores do not predict results on real pages. The measures of the workflow comparison are simple (source counts, publishers, keyword coverage) and do not judge accuracy. Only one question has been measured, which is too few to say which design is better.
 
 ## How reports are written
 
@@ -229,7 +272,11 @@ Edited and rewritten sections must pass the same check. PDF export uses the brow
 - Sources that copy one another count as independent if their publishers differ.
 - Text saved before Phase 4 was not cleaned, so old pages can be noisier.
 - A dependent task waits for its prerequisite but does not read its findings yet.
-- Research runs inside the API process. If the API stops, the run is marked failed and must be started again.
+- A step cut off by a crash runs again from its start, so its model call is paid twice.
+- A crashed worker's runs are continued once its heartbeat has been silent for 45 seconds.
+- Agent metrics describe each question's latest run, because a new run replaces the previous one's activity.
+- Sign-in attempts are limited per process, so several API processes would each allow their own attempts.
+- There is no deployment setup, password reset by email, or way to delete an account from the app.
 - Running again replaces the previous plan and activity, keeps the saved sources, and can add new ones up to the limit.
 
 - Author names are not collected, because Tavily does not provide them.
@@ -240,4 +287,4 @@ Edited and rewritten sections must pass the same check. PDF export uses the brow
 
 ## License
 
-Released under the [MIT License](LICENSE). PyMuPDF, used to read PDFs, is licensed separately under the GNU AGPL or a commercial license.
+Released under the [MIT License](LICENSE).

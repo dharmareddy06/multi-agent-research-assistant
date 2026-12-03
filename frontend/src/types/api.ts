@@ -160,3 +160,26 @@ export type Report = {
   references: Reference[];
   claims: { token: string; statement: string; status: string }[];
 };
+
+export type AgentMetrics = {
+  agent: string;
+  runs: number;
+  failed: number;
+  interrupted: number;
+  failure_rate: number;
+  avg_seconds: number | null;
+  avg_tokens: number;
+  retries: number;
+};
+
+export type Metrics = {
+  projects: number;
+  statuses: Record<string, number>;
+  running: number;
+  reports: number;
+  success_rate: number | null;
+  avg_run_seconds: number | null;
+  tokens: number;
+  tokens_per_task: number | null;
+  agents: AgentMetrics[];
+};

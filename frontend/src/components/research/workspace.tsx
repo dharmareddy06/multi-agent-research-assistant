@@ -1,5 +1,7 @@
 "use client";
 
+import { Masthead } from "@/components/masthead";
+import { MetricsPanel } from "@/components/research/metrics-panel";
 import { SavedQuestions } from "@/components/research/saved-questions";
 import { Composer } from "@/components/research/composer";
 import { SystemPanel } from "@/components/research/system-panel";
@@ -11,13 +13,12 @@ export function Workspace() {
   const status = useResource(api.status);
   return (
     <div className="shell">
-      <header className="masthead">
-        <p>ResearchPilot AI</p>
-      </header>
+      <Masthead />
       <main className="columns">
         <Composer onSaved={projects.reload} />
         <aside>
           <SavedQuestions {...projects} />
+          <MetricsPanel />
           <SystemPanel {...status} />
         </aside>
       </main>

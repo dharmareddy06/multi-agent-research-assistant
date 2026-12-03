@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import DEFAULT_USER_ID, Document, ProjectDocument, Source
+from app.database.models import Document, ProjectDocument, Source
 from app.research.source_manager import content_hash
 
 MAX_BYTES = 20 * 1024 * 1024
@@ -96,7 +96,7 @@ def _parse(kind: str, path: Path) -> Parsed:
 
 
 async def save_document(
-    session: AsyncSession, storage: Path, filename: str, data: bytes
+    session: AsyncSession, storage: Path, user_id: uuid.UUID, filename: str, data: bytes
 ) -> tuple[Document, bool]:
     """Returns the document and whether it is new."""
     if len(data) > MAX_BYTES:
@@ -104,9 +104,7 @@ async def save_document(
     name = safe_name(filename)
     kind = file_kind(name, data)
     digest = hashlib.sha256(data).hexdigest()
-    same = select(Document).where(
-        Document.user_id == DEFAULT_USER_ID, Document.content_hash == digest
-    )
+    same = select(Document).where(Document.user_id == user_id, Document.content_hash == digest)
     if existing := await session.scalar(same):
         return existing, False
     await session.rollback()  # no open transaction while parsing
@@ -122,7 +120,7 @@ async def save_document(
             insert(Document)
             .values(
                 id=document_id,
-                user_id=DEFAULT_USER_ID,
+                user_id=user_id,
                 filename=name,
                 mime_type=TYPES[kind],
                 content_hash=digest,

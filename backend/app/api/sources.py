@@ -3,20 +3,21 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
+from app.api.deps import CurrentUser, Session
 from app.database.models import ResearchProject, Source
-from app.database.session import get_session
 from app.schemas.source import SourceDetail, SourceOut
 from app.services.research import get_project
 
 router = APIRouter(prefix="/api/research/{project_id}", tags=["sources"])
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-async def owned_project(project_id: uuid.UUID, session: Session) -> ResearchProject:
-    project = await get_project(session, project_id)
+async def owned_project(
+    project_id: uuid.UUID, session: Session, user: CurrentUser
+) -> ResearchProject:
+    # Another user's project answers 404, the same as one that does not exist.
+    project = await get_project(session, user.id, project_id)
     if project is None:
         raise HTTPException(404, "Research project not found.")
     return project

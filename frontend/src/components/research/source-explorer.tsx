@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Activity } from "@/components/agents/activity";
+import { Masthead } from "@/components/masthead";
 import { EvidencePanel } from "@/components/research/evidence-panel";
 import { SourceItem } from "@/components/research/source-item";
 import { useEvents } from "@/hooks/use-events";
@@ -15,6 +16,7 @@ const STATUS: Record<string, string> = {
   completed: "Research finished. The report passed review.",
   completed_with_limitations: "Research finished. The report has limitations, listed in it.",
   cancelled: "Research was cancelled. Sources already saved are kept.",
+  interrupted: "Research was interrupted. Resume it to continue from its last step.",
 };
 
 /** Upper bound, before retries: two searches per task, then page extraction. */
@@ -65,12 +67,11 @@ export function SourceExplorer({ id }: { id: string }) {
 
   return (
     <div className="shell">
-      <header className="masthead">
-        <p>ResearchPilot AI</p>
+      <Masthead>
         <Link className="plain" href="/">
           All questions
         </Link>
-      </header>
+      </Masthead>
       <main className="explorer">
         {project.data ? (
           <h1>{project.data.title}</h1>
@@ -83,6 +84,10 @@ export function SourceExplorer({ id }: { id: string }) {
               {running ? (
                 <button className="primary" onClick={() => act(api.cancel)} disabled={busy}>
                   Cancel research
+                </button>
+              ) : status === "interrupted" ? (
+                <button className="primary" onClick={() => act(api.resume)} disabled={busy}>
+                  Resume research
                 </button>
               ) : (
                 <button

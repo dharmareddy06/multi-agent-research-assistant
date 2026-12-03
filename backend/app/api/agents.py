@@ -13,6 +13,7 @@ from app.database.models import AgentRun, ResearchEvent, ResearchTask, TaskSourc
 from app.schemas.agent import ActivityOut, AgentRunOut, TaskOut
 from app.schemas.research import ResearchOut
 from app.services.events import TERMINAL
+from app.services.jobs import QueueError
 
 router = APIRouter(prefix="/api/research/{project_id}", tags=["agents"])
 HEARTBEAT = 15.0
@@ -22,8 +23,27 @@ HEARTBEAT = 15.0
 async def start(project: Project, session: Session, request: Request):
     project_id = project.id
     await session.rollback()  # release the read before the runner writes; expires `project`
-    if not await request.app.state.runner.start(project_id):
+    try:
+        started = await request.app.state.runner.start(project_id)
+    except QueueError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    if not started:
         raise HTTPException(409, "This research is already running.")
+    await session.refresh(project)
+    return project
+
+
+@router.post("/resume", status_code=202, response_model=ResearchOut)
+async def resume(project: Project, session: Session, request: Request):
+    """Continues an interrupted run from its last saved step."""
+    project_id = project.id
+    await session.rollback()
+    try:
+        resumed = await request.app.state.runner.resume(project_id)
+    except QueueError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    if not resumed:
+        raise HTTPException(409, "Only interrupted research can be resumed.")
     await session.refresh(project)
     return project
 
@@ -32,7 +52,11 @@ async def start(project: Project, session: Session, request: Request):
 async def cancel(project: Project, session: Session, request: Request):
     project_id = project.id
     await session.rollback()
-    if not await request.app.state.runner.cancel(project_id):
+    try:
+        cancelled = await request.app.state.runner.cancel(project_id)
+    except QueueError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    if not cancelled:
         raise HTTPException(409, "This research is not running.")
     await session.refresh(project)
     return project

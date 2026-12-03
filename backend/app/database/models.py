@@ -16,7 +16,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-# Phase 1 runs for one default user; login arrives in Phase 6.
+# Owns what was made before login existed. `python -m app.cli create-user EMAIL
+# --adopt-local-data` moves it to a real account. It has no password, so nobody signs in as it.
 DEFAULT_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
 
 
@@ -36,7 +37,7 @@ class ResearchProject(Base):
     __tablename__ = "research_projects"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('draft', 'running', 'researched', 'completed', "
+            "status IN ('draft', 'running', 'interrupted', 'researched', 'completed', "
             "'completed_with_limitations', 'failed', 'cancelled')",
             name="ck_research_projects_status",
         ),
@@ -50,6 +51,11 @@ class ResearchProject(Base):
     config: Mapped[dict] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(Text, default="draft")
     error: Mapped[str | None] = mapped_column(Text)
+    # The current run: its checkpoint thread, the worker holding it and when it last reported.
+    run_id: Mapped[uuid.UUID | None]
+    worker_id: Mapped[str | None] = mapped_column(Text)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resume_count: Mapped[int] = mapped_column(default=0)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -297,3 +303,15 @@ class Citation(Base):
     report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
     claim_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("claims.id", ondelete="CASCADE"))
     evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evidence.id", ondelete="CASCADE"))
+
+
+class UserSession(Base):
+    """A signed-in browser. id is the SHA-256 of the cookie's token, never the token itself."""
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (Index("ix_user_sessions_user", "user_id"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

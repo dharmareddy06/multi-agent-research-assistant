@@ -1,6 +1,7 @@
 import type {
   Activity,
   LLMTest,
+  Metrics,
   ResearchCreate,
   Report,
   ResearchDocument,
@@ -16,10 +17,18 @@ const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(BASE + path, { cache: "no-store", ...init });
+    // credentials: the session cookie goes with every request.
+    response = await fetch(BASE + path, { cache: "no-store", credentials: "include", ...init });
   } catch (error) {
     if (init?.signal?.aborted) throw error;
     throw new Error(`Cannot reach the API at ${BASE}. Start the backend, then try again.`);
+  }
+  if (response.status === 401 && !path.startsWith("/api/auth/")) {
+    const here = window.location.pathname + window.location.search;
+    // A full reload, so nothing of the old session stays in memory.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+    return new Promise<T>(() => {}); // the page is going away
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -36,6 +45,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  me: (signal?: AbortSignal) => request<{ email: string }>("/api/auth/me", { signal }),
+  login: (email: string, password: string) =>
+    request<{ email: string }>("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => request<void>("/api/auth/logout", { method: "POST" }),
   status: (signal?: AbortSignal) => request<SystemStatus>("/api/system/status", { signal }),
   projects: (signal?: AbortSignal) => request<ResearchProject[]>("/api/research", { signal }),
   create: (data: ResearchCreate) =>
@@ -54,6 +71,9 @@ export const api = {
     request<Activity>(`/api/research/${encodeURIComponent(id)}/agents`, { signal }),
   start: (id: string) =>
     request<ResearchProject>(`/api/research/${encodeURIComponent(id)}/start`, { method: "POST" }),
+  resume: (id: string) =>
+    request<ResearchProject>(`/api/research/${encodeURIComponent(id)}/resume`, { method: "POST" }),
+  metrics: (signal?: AbortSignal) => request<Metrics>("/api/metrics", { signal }),
   cancel: (id: string) =>
     request<ResearchProject>(`/api/research/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   eventsUrl: (id: string) => `${BASE}/api/research/${encodeURIComponent(id)}/events`,

@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 
 import groq
 from pydantic import BaseModel, ValidationError
@@ -14,6 +15,7 @@ from app.core.config import Settings
 from app.llm.base import LLMError, LLMResult, LLMTransientError
 from app.llm.pacing import TokenPacer
 from app.llm.schema import strict_schema
+from app.llm.stats import record
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +42,7 @@ class GroqProvider:
             )
 
     def _wait(self, retry_state) -> float:
+        record("retries")
         hint = getattr(retry_state.outcome.exception(), "retry_after", None)
         return max(hint or 0.0, self._backoff(retry_state))
 
@@ -55,6 +58,7 @@ class GroqProvider:
             reraise=True,
         ):
             with attempt:
+                record("calls")
                 return await self._call(system, prompt, schema, max_tokens or self._max_tokens)
         raise AssertionError("unreachable")
 
@@ -64,7 +68,9 @@ class GroqProvider:
         json_schema = strict_schema(schema)
         # Groq counts the prompt and the allowed answer against the limit.
         size = len(system) + len(prompt) + len(json.dumps(json_schema))
+        started = time.monotonic()
         entry = await self._pacer.reserve(size // 3 + max_tokens)
+        record("pacing_wait_seconds", time.monotonic() - started)
         try:
             response = await self._client.chat.completions.create(
                 model=self.model,

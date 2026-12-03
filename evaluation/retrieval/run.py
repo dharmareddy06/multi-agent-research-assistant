@@ -1,6 +1,6 @@
 """Compares retrieval methods on a small labelled set. Local models only: no API calls.
 
-    uv run --directory backend python ../evaluation/retrieval/run.py
+uv run --directory backend python ../evaluation/retrieval/run.py
 """
 
 import asyncio

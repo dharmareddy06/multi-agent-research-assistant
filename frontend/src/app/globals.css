@@ -139,3 +139,16 @@ a.primary { display: inline-block; text-decoration: none; }
   .report-section { break-inside: auto; }
   .report-section h2, .report-section h3 { break-after: avoid; }
 }
+
+.masthead-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: baseline; }
+.account { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: baseline; overflow-wrap: anywhere; }
+.login { margin-top: 3rem; max-width: 26rem; }
+.login h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
+.login .fields { margin-top: 1.5rem; }
+.login input { display: block; width: 100%; margin-top: 0.25rem; padding: 0.5rem 0.625rem; background: var(--sheet); border: 1px solid var(--muted); border-radius: 3px; font-weight: 400; }
+.login > p { margin-top: 1.5rem; }
+
+.metrics table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-size: 0.875rem; }
+.metrics th, .metrics td { padding: 0.25rem 0.375rem 0.25rem 0; text-align: left; border-bottom: 1px solid var(--line); }
+.metrics td { text-align: right; font-variant-numeric: tabular-nums; }
+.metrics summary { cursor: pointer; font-weight: 600; color: var(--cobalt); }

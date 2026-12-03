@@ -8,7 +8,7 @@ from sqlalchemy import select as sql_select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.database.models import DEFAULT_USER_ID, ResearchProject, Source
+from app.database.models import ResearchProject, Source
 from app.research.source_manager import (
     MIN_TEXT,
     clean_markdown,
@@ -134,7 +134,8 @@ async def collect_sources(
                 sql_select(Source)
                 .join(ResearchProject)
                 .where(
-                    ResearchProject.user_id == DEFAULT_USER_ID,
+                    # Pages are reused only within one account.
+                    ResearchProject.user_id == project.user_id,
                     Source.canonical_url.in_([c.canonical for c in candidates]),
                     Source.retrieved_at > datetime.now(UTC) - CACHE_AGE,
                 )

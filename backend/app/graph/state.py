@@ -25,4 +25,5 @@ class ResearchState(TypedDict):
     rewrite: dict[str, str]  # report sections to write again, with instructions; empty: all
     review_result: dict
     review_cycles: int
+    stop_after: str | None  # evaluation only: end after this stage
     error: str | None

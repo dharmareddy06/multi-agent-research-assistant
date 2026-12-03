@@ -115,6 +115,8 @@ async def test_database_down_is_reported():
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
-            status = await c.get("/api/system/status")
-            assert status.status_code == 200 and status.json()["database"]["ok"] is False
+            # Without a cookie the answer is 401; with one, checking it needs the database.
+            assert (await c.get("/api/research")).status_code == 401
+            c.cookies.set("rp_session", "anything")
+            assert (await c.get("/api/system/status")).status_code == 503
             assert (await c.get("/api/research")).status_code == 503

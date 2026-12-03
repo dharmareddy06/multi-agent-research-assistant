@@ -10,14 +10,20 @@ const PROGRESS = [
   "plan_created",
   "task_skipped",
   "report_created",
+  "research_resumed",
 ];
-const TERMINAL = ["research_completed", "research_failed", "research_cancelled"];
+const TERMINAL = [
+  "research_completed",
+  "research_failed",
+  "research_cancelled",
+  "research_interrupted",
+];
 
 /** Calls `onChange` when a running job reports something. It must be a stable function. */
 export function useEvents(url: string, active: boolean, onChange: () => void) {
   useEffect(() => {
     if (!active) return;
-    const source = new EventSource(url);
+    const source = new EventSource(url, { withCredentials: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Several events often arrive together; refresh once for all of them.
     const changed = () => {

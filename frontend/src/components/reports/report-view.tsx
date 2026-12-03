@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Masthead } from "@/components/masthead";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/services/api";
 import type { Report, ReportSection } from "@/types/api";
@@ -168,7 +169,7 @@ export function ReportView({ id }: { id: string }) {
   async function download() {
     setNotice(null);
     try {
-      const response = await fetch(api.exportUrl(id));
+      const response = await fetch(api.exportUrl(id), { credentials: "include" });
       if (!response.ok) throw new Error(`The download failed (${response.status}).`);
       const url = URL.createObjectURL(await response.blob());
       const link = Object.assign(document.createElement("a"), {
@@ -185,12 +186,11 @@ export function ReportView({ id }: { id: string }) {
   const review = report?.review;
   return (
     <div className="shell report">
-      <header className="masthead no-print">
-        <p>ResearchPilot AI</p>
+      <Masthead className="no-print">
         <Link className="plain" href={`/research/${id}`}>
           Research activity and sources
         </Link>
-      </header>
+      </Masthead>
       {!report ? (
         <p className={loaded.error ? "alert" : "muted"}>{loaded.error ?? "Loading…"}</p>
       ) : (

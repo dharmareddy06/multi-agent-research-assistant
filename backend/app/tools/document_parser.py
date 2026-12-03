@@ -18,21 +18,23 @@ class ParseError(Exception):
 
 
 def parse_pdf(path: str) -> list[str]:
-    import pymupdf
+    import logging
 
-    pymupdf.TOOLS.mupdf_display_errors(False)
-    with pymupdf.open(path, filetype="pdf") as pdf:
-        if pdf.needs_pass:
-            raise ParseError("This PDF is password protected.")
-        if pdf.page_count > MAX_PAGES:
-            raise ParseError(f"This PDF has more than {MAX_PAGES} pages.")
-        pages, total = [], 0
-        for page in pdf:
-            pages.append(page.get_text("text", sort=True))
-            total += len(pages[-1])
-            if total > MAX_CHARS:
-                raise ParseError("This document contains too much text.")
-        return pages
+    from pypdf import PdfReader
+
+    logging.getLogger("pypdf").setLevel(logging.ERROR)  # warnings would go to our output
+    reader = PdfReader(path)
+    if reader.is_encrypted and not reader.decrypt(""):
+        raise ParseError("This PDF is password protected.")
+    if len(reader.pages) > MAX_PAGES:
+        raise ParseError(f"This PDF has more than {MAX_PAGES} pages.")
+    pages, total = [], 0
+    for page in reader.pages:
+        pages.append(page.extract_text() or "")
+        total += len(pages[-1])
+        if total > MAX_CHARS:
+            raise ParseError("This document contains too much text.")
+    return pages
 
 
 def parse_docx(path: str) -> str:

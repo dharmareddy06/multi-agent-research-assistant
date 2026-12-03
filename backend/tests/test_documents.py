@@ -3,11 +3,11 @@ import uuid
 import zipfile
 
 import docx
-import pymupdf
 import pytest
 from sqlalchemy import text
 
 from tests.fakes import FINISHED
+from tests.pdf import make_pdf
 from tests.test_evidence import assert_traceable, get_evidence, prose
 from tests.test_planner import objective
 from tests.test_workflow import QUERY, TaskSearch, run
@@ -19,11 +19,7 @@ def search():
 
 
 def pdf(*pages, password=None):
-    doc = pymupdf.open()
-    for body in pages:
-        doc.new_page().insert_textbox((50, 50, 550, 800), body, fontsize=10)
-    options = {"encryption": pymupdf.PDF_ENCRYPT_AES_256, "user_pw": password} if password else {}
-    return doc.tobytes(**options)
+    return make_pdf(*pages, password=password)
 
 
 def word(*paragraphs):

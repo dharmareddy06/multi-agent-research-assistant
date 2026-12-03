@@ -55,6 +55,9 @@ async def analyze_task(
 ) -> tuple[dict, int]:
     """Saves the task's claims with the analyst's quotes. Returns a summary and tokens used."""
     async with sessions() as session:
+        # A resumed run repeats an analysis that stopped half-way: start it clean.
+        await session.execute(delete(Claim).where(Claim.task_id == task_id))
+        await session.commit()
         task = await session.get(ResearchTask, task_id)
         linked = list(
             await session.scalars(select(TaskSource.source_id).where(TaskSource.task_id == task_id))

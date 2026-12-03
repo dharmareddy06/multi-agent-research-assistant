@@ -1,0 +1,84 @@
+{
+  "projects": 1,
+  "statuses": {
+    "completed_with_limitations": 1
+  },
+  "running": 0,
+  "reports": 1,
+  "success_rate": 1.0,
+  "avg_run_seconds": 919,
+  "tokens": 58954,
+  "tokens_per_task": 14738,
+  "agents": [
+    {
+      "agent": "analyst",
+      "runs": 4,
+      "failed": 0,
+      "interrupted": 0,
+      "failure_rate": 0.0,
+      "avg_seconds": 33.1,
+      "avg_tokens": 2801,
+      "retries": 0
+    },
+    {
+      "agent": "fact_checker",
+      "runs": 4,
+      "failed": 0,
+      "interrupted": 0,
+      "failure_rate": 0.0,
+      "avg_seconds": 60.8,
+      "avg_tokens": 4301,
+      "retries": 0
+    },
+    {
+      "agent": "indexer",
+      "runs": 2,
+      "failed": 0,
+      "interrupted": 0,
+      "failure_rate": 0.0,
+      "avg_seconds": 18.8,
+      "avg_tokens": 0,
+      "retries": 0
+    },
+    {
+      "agent": "planner",
+      "runs": 2,
+      "failed": 0,
+      "interrupted": 0,
+      "failure_rate": 0.0,
+      "avg_seconds": 1.8,
+      "avg_tokens": 808,
+      "retries": 0
+    },
+    {
+      "agent": "reviewer",
+      "runs": 2,
+      "failed": 0,
+      "interrupted": 0,
+      "failure_rate": 0.0,
+      "avg_seconds": 67.2,
+      "avg_tokens": 2974,
+      "retries": 0
+    },
+    {
+      "agent": "web_researcher",
+      "runs": 4,
+      "failed": 0,
+      "interrupted": 0,
+      "failure_rate": 0.0,
+      "avg_seconds": 4.1,
+      "avg_tokens": 0,
+      "retries": 0
+    },
+    {
+      "agent": "writer",
+      "runs": 2,
+      "failed": 0,
+      "interrupted": 0,
+      "failure_rate": 0.0,
+      "avg_seconds": 178.8,
+      "avg_tokens": 11491,
+      "retries": 0
+    }
+  ]
+}

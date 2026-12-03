@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -57,7 +57,7 @@ class RunContext:
     spent: int = 0  # language model tokens
 
 
-def build_graph(ctx: RunContext):
+def build_graph(ctx: RunContext, checkpointer=None):
     project, recorder = ctx.project, ctx.recorder
     retriever = Retriever(ctx.sessions, ctx.embedder)
     use_web = project.config.get("include_web", True)
@@ -104,6 +104,12 @@ def build_graph(ctx: RunContext):
         ]
         tasks = [as_task(row, quota[row.position], row.key) for row in rows]
         async with ctx.sessions() as session:
+            # A resumed run repeats a planner that stopped half-way: replace its tasks.
+            await session.execute(
+                delete(ResearchTask).where(
+                    ResearchTask.project_id == project.id, ResearchTask.round == 0
+                )
+            )
             session.add_all(rows)
             await session.commit()
         await recorder.emit("plan_created", tasks=len(tasks))
@@ -392,6 +398,11 @@ def build_graph(ctx: RunContext):
             return give_up
         added = [as_task(r, FOLLOWUP_SOURCES, r.key.rsplit("_followup_", 1)[0]) for r in new]
         async with ctx.sessions() as session:
+            await session.execute(
+                delete(ResearchTask).where(
+                    ResearchTask.project_id == project.id, ResearchTask.round == number
+                )
+            )
             session.add_all(new)
             await session.commit()
         await recorder.emit("plan_created", tasks=len(new), round=number)
@@ -545,11 +556,12 @@ def build_graph(ctx: RunContext):
     graph.add_edge("planner", "supervisor")
     graph.add_edge("researcher", "collect_results")
     graph.add_edge("collect_results", "supervisor")
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
-def initial_state(project: ResearchProject) -> ResearchState:
+def initial_state(project: ResearchProject, stop_after: str | None = None) -> ResearchState:
     return {
+        "stop_after": stop_after,
         "research_id": str(project.id),
         "user_query": project.query,
         "tasks": [],

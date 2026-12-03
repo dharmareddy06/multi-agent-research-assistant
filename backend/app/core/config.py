@@ -18,6 +18,16 @@ class Settings(BaseSettings):
         "postgresql+psycopg://researchpilot:researchpilot@127.0.0.1:5433/researchpilot_test"
     )
     frontend_origin: str = "http://localhost:3000"
+    # Set to true when the app is served over HTTPS.
+    cookie_secure: bool = False
+    # inline: the API runs research itself. worker: it queues jobs in Redis for app.worker.
+    job_mode: Literal["inline", "worker"] = "inline"
+    redis_url: str = ""
+    worker_concurrency: int = Field(2, ge=1, le=20)
+    # How often a run that stopped is continued automatically before it waits for you.
+    max_resumes: int = Field(2, ge=0, le=20)
+    search_cache_hours: float = Field(24, ge=0)
+    log_level: str = "INFO"
     llm_provider: Literal["groq", "fake"] = "groq"
     groq_api_key: SecretStr = SecretStr("")
     groq_model: str = "openai/gpt-oss-120b"

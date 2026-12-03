@@ -36,6 +36,9 @@ STAGES = ("planner", "researchers", "documents", "analyst", "fact_checker")
 
 def supervisor(state: ResearchState) -> str:
     stages = state["stage_status"]
+    # Evaluation runs part of the workflow to compare it with simpler designs.
+    if (stop := state.get("stop_after")) and stages.get(stop) == "completed":
+        return "finish"
     if state["budget_exhausted"]:
         # The report is the point of the run, so it is still written, but not reviewed.
         return "writer" if stages.get("writer", "pending") == "pending" else "finish"

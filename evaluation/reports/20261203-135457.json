@@ -1,0 +1,77 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "results": [
+    {
+      "question": "q01",
+      "mode": "baseline",
+      "error": null,
+      "sources": 14,
+      "publishers": 13,
+      "high_authority": 0,
+      "low_authority": 1,
+      "topics_covered": "4/4",
+      "tasks": [],
+      "tasks_completed": 0,
+      "sources_per_task": [],
+      "searches": 2,
+      "pages_extracted": 14,
+      "tokens": 0,
+      "agent_failures": 0,
+      "seconds": 18.6
+    },
+    {
+      "question": "q01",
+      "mode": "one_researcher",
+      "error": null,
+      "sources": 15,
+      "publishers": 14,
+      "high_authority": 0,
+      "low_authority": 0,
+      "topics_covered": "4/4",
+      "tasks": [
+        "generative AI tools used by Indian software companies",
+        "effects of generative AI on software engineer roles and skills in India",
+        "generative AI impact on software engineer hiring and salaries in India"
+      ],
+      "tasks_completed": 3,
+      "sources_per_task": [
+        5,
+        5,
+        5
+      ],
+      "searches": 4,
+      "pages_extracted": 15,
+      "tokens": 1146,
+      "agent_failures": 0,
+      "seconds": 19.6
+    },
+    {
+      "question": "q01",
+      "mode": "parallel",
+      "error": null,
+      "sources": 15,
+      "publishers": 15,
+      "high_authority": 3,
+      "low_authority": 0,
+      "topics_covered": "4/4",
+      "tasks": [
+        "generative AI effect on software engineering job openings India",
+        "required skills for software engineers generative AI India",
+        "software engineer salary change generative AI India",
+        "generative AI software engineering job impact cities India"
+      ],
+      "tasks_completed": 4,
+      "sources_per_task": [
+        5,
+        4,
+        5,
+        4
+      ],
+      "searches": 5,
+      "pages_extracted": 15,
+      "tokens": 1281,
+      "agent_failures": 0,
+      "seconds": 9.4
+    }
+  ]
+}

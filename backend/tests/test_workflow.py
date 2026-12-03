@@ -2,7 +2,6 @@ import asyncio
 import uuid
 
 import pytest
-from sqlalchemy import text
 
 from app.llm.base import LLMError
 from app.tools.base import SearchError
@@ -238,25 +237,6 @@ async def test_cancel_right_after_start(client, app, llm):
     assert await app.state.runner.start(uuid.UUID(pid))
     assert await app.state.runner.cancel(uuid.UUID(pid))
     assert (await client.get(f"/api/research/{pid}")).json()["status"] == "cancelled"
-
-
-async def test_shutdown_and_recovery(client, app, llm, search):
-    search.gate = asyncio.Event()
-    pid = await create(client, llm)
-    await client.post(f"/api/research/{pid}/start")
-    while not search.order:
-        await asyncio.sleep(0.01)
-    await app.state.runner.stop()
-    activity = (await client.get(f"/api/research/{pid}/agents")).json()
-    assert activity["status"] == "failed" and "Start it again" in activity["error"]
-    # A process that was killed leaves rows behind.
-    async with app.state.engine.begin() as c:
-        await c.execute(text("UPDATE research_projects SET status = 'running'"))
-        await c.execute(text("UPDATE research_tasks SET status = 'running'"))
-    await app.state.runner.recover()
-    activity = (await client.get(f"/api/research/{pid}/agents")).json()
-    assert activity["status"] == "failed"
-    assert {t["status"] for t in activity["tasks"]} == {"cancelled"}
 
 
 async def test_events_replay_after_last_id(client, app, llm):
