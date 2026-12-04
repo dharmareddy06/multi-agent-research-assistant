@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.api import (
     agents,
     auth,
+    conversation,
     documents,
     evidence,
     metrics,
@@ -135,6 +136,7 @@ def create_app(
     app.include_router(reports.router)
     app.include_router(agents.router)
     app.include_router(sources.router)
+    app.include_router(conversation.router)
     app.include_router(metrics.router)
     app.include_router(system.router)
     return app

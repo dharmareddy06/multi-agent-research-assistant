@@ -23,7 +23,9 @@ class ResearchConfig(BaseModel):
 
     research_depth: Literal["quick", "standard", "comprehensive"] = "standard"
     source_limit: int = Field(15, ge=1, le=50)
-    source_types: list[str] = Field(default_factory=list, max_length=20)
+    source_types: list[
+        Literal["government", "academic", "official", "news", "web", "community"]
+    ] = Field(default_factory=list, max_length=6)
     time_range: TimeRange | None = None
     include_web: bool = True
     document_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
@@ -57,3 +59,4 @@ class ResearchOut(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     created_at: datetime
+    has_report: bool = False

@@ -118,6 +118,7 @@ def auto_llm():
             "SectionDraft": auto_section,
             "SynthesisDraft": auto_synthesis,
             "ReviewDraft": {"approved": True, "issues": []},
+            "ChatAnswer": auto_chat,
         }
     )
 
@@ -138,3 +139,11 @@ def auto_synthesis(prompt):
     token = _first_claim(prompt)
     return {k: f"One source reports the {k} points to the evidence [{token}]." for k in
             ("summary", "background", "comparative", "outlook", "conclusion")}  # fmt: skip
+
+
+def auto_chat(prompt):
+    p = json.loads(prompt)["passages"][0]
+    return {
+        "answer": f"One source says this [{p['id']}].",
+        "citations": [{"passage": p["id"], "quote": first_words(p["text"])}],
+    }

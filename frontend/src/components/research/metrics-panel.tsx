@@ -45,6 +45,14 @@ export function MetricsPanel() {
             <dd>{minutes(data.avg_run_seconds)}</dd>
           </div>
         )}
+        {data.avg_rating !== null && (
+          <div>
+            <dt>Your report ratings</dt>
+            <dd>
+              {data.avg_rating} of 5, from {data.ratings} {data.ratings === 1 ? "rating" : "ratings"}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Language model tokens</dt>
           <dd>

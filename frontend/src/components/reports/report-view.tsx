@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Masthead } from "@/components/masthead";
+import { FeedbackForm } from "@/components/reports/feedback-form";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/services/api";
 import type { Report, ReportSection } from "@/types/api";
@@ -262,6 +263,8 @@ export function ReportView({ id }: { id: string }) {
                 </ol>
               )}
             </section>
+            {/* Keyed by version: feedback belongs to one version of the report. */}
+            <FeedbackForm key={report.version} projectId={id} version={report.version} />
           </main>
         </div>
       )}

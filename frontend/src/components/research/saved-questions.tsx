@@ -30,6 +30,14 @@ export function SavedQuestions({ data, error, loading, reload }: Props) {
               <Link className="plain" href={`/research/${p.id}`}>
                 {p.title}
               </Link>
+              {p.has_report && (
+                <>
+                  {" "}
+                  <Link className="plain report-link" href={`/research/${p.id}/report`}>
+                    Report
+                  </Link>
+                </>
+              )}
               <p className="muted">
                 {p.status[0].toUpperCase() + p.status.slice(1).replaceAll("_", " ")},{" "}
                 {p.config.research_depth}, saved {new Date(p.created_at).toLocaleDateString()}

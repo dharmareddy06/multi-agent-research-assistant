@@ -29,7 +29,9 @@ export function Masthead({ children, className = "" }: { children?: ReactNode; c
         {children}
         {email && (
           <span className="account">
-            <span className="muted">{email}</span>
+            <a className="plain" href="/settings">
+              {email}
+            </a>
             <button className="plain" onClick={signOut}>
               Sign out
             </button>

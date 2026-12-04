@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models import (
     Document,
     ProjectDocument,
+    Report,
     ResearchProject,
 )
 from app.schemas.research import ResearchCreate
@@ -68,3 +69,12 @@ async def get_project(
             ResearchProject.id == project_id, ResearchProject.user_id == user_id
         )
     )
+
+
+async def with_reports(session: AsyncSession, project_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    if not project_ids:
+        return set()
+    rows = await session.scalars(
+        select(Report.project_id).where(Report.project_id.in_(project_ids)).distinct()
+    )
+    return set(rows)

@@ -25,7 +25,12 @@ async def index(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ):
-    return await research.list_projects(session, user.id, limit, offset)
+    projects = await research.list_projects(session, user.id, limit, offset)
+    with_report = await research.with_reports(session, [p.id for p in projects])
+    return [
+        ResearchOut.model_validate(p).model_copy(update={"has_report": p.id in with_report})
+        for p in projects
+    ]
 
 
 @router.get("/{project_id}", response_model=ResearchOut)

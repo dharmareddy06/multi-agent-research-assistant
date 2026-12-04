@@ -5,6 +5,7 @@ export type ResearchCreate = {
   research_depth: Depth;
   source_limit: number;
   time_range: { from: string | null; to: string | null } | null;
+  source_types?: string[];
   include_web?: boolean;
   document_ids?: string[];
 };
@@ -16,6 +17,7 @@ export type ResearchProject = {
   config: Omit<ResearchCreate, "query">;
   status: string;
   created_at: string;
+  has_report?: boolean;
 };
 
 export type SystemStatus = {
@@ -174,6 +176,8 @@ export type AgentMetrics = {
 
 export type Metrics = {
   projects: number;
+  avg_rating: number | null;
+  ratings: number;
   statuses: Record<string, number>;
   running: number;
   reports: number;
@@ -183,3 +187,36 @@ export type Metrics = {
   tokens_per_task: number | null;
   agents: AgentMetrics[];
 };
+
+export type ChatCitation = {
+  number: number;
+  source_id: string;
+  title: string;
+  publisher: string;
+  page: number | null;
+  quote: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations: ChatCitation[];
+  created_at: string;
+};
+
+export type RelatedFinding = {
+  claim_id: string;
+  statement: string;
+  status: string;
+  project_id: string;
+  project_title: string;
+  checked_at: string | null;
+  source_title: string;
+  publisher: string;
+  url: string | null;
+  published_at: string | null;
+  similarity: number;
+};
+
+export type ReportFeedback = { rating: number; comment: string; version: number };

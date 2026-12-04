@@ -8,7 +8,13 @@ import uuid
 from sqlalchemy import Float, and_, case, distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database.models import AgentRun, Report, ResearchProject, ResearchTask
+from app.database.models import (
+    AgentRun,
+    Feedback,
+    Report,
+    ResearchProject,
+    ResearchTask,
+)
 
 ENDED = (
     "researched",
@@ -87,8 +93,18 @@ async def compute(session: AsyncSession, user_id: uuid.UUID | None) -> dict:
         .join(ResearchProject, ResearchProject.id == AgentRun.project_id)
         .where(owned)
     )
+    rating, ratings = (
+        await session.execute(
+            select(func.avg(Feedback.rating), func.count(Feedback.id))
+            .join(Report, Report.id == Feedback.report_id)
+            .join(ResearchProject, ResearchProject.id == Report.project_id)
+            .where(owned)
+        )
+    ).one()
     return {
         "projects": sum(statuses.values()),
+        "avg_rating": round(float(rating), 2) if rating is not None else None,
+        "ratings": ratings,
         "statuses": statuses,
         "running": statuses.get("running", 0),
         "reports": reports or 0,

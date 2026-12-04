@@ -11,10 +11,20 @@ const DEPTHS: { value: Depth; label: string; help: string }[] = [
   { value: "comprehensive", label: "Comprehensive", help: "Deeper investigation, more evidence and review" },
 ];
 
+const KINDS = [
+  ["government", "Government"],
+  ["academic", "Academic"],
+  ["official", "Intergovernmental bodies"],
+  ["news", "News"],
+  ["web", "Other websites"],
+  ["community", "Forums and social media"],
+] as const;
+
 export function Composer({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [documents, setDocuments] = useState<string[]>([]);
   const [web, setWeb] = useState(true);
+  const [kinds, setKinds] = useState<string[]>([]);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -49,11 +59,13 @@ export function Composer({ onSaved }: { onSaved: () => void }) {
         source_limit: Number(text("limit")),
         time_range: from || to ? { from, to } : null,
         include_web: web,
+        source_types: web ? kinds : [],
         document_ids: documents,
       });
       form.reset();
       setDocuments([]);
       setWeb(true);
+      setKinds([]);
       setMessage({ text: "Question saved.", error: false });
       onSaved();
     } catch (error) {
@@ -94,6 +106,28 @@ export function Composer({ onSaved }: { onSaved: () => void }) {
           <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />
           Search the web
         </label>
+        {web && (
+          <fieldset className="kinds">
+            <legend>Only these kinds of websites</legend>
+            <p className="muted">Leave all unticked to allow every kind.</p>
+            <div>
+              {KINDS.map(([value, name]) => (
+                <label key={value} className="check">
+                  <input
+                    type="checkbox"
+                    checked={kinds.includes(value)}
+                    onChange={(e) =>
+                      setKinds((k) =>
+                        e.target.checked ? [...k, value] : k.filter((x) => x !== value),
+                      )
+                    }
+                  />
+                  {name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="row">
           <label>
             New sources per run

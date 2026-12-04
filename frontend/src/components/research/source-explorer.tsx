@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Activity } from "@/components/agents/activity";
 import { Masthead } from "@/components/masthead";
+import { ChatPanel } from "@/components/chat/chat-panel";
 import { EvidencePanel } from "@/components/research/evidence-panel";
+import { RelatedPanel } from "@/components/research/related-panel";
 import { SourceItem } from "@/components/research/source-item";
 import { useEvents } from "@/hooks/use-events";
 import { useResource } from "@/hooks/use-resource";
@@ -130,6 +132,8 @@ export function SourceExplorer({ id }: { id: string }) {
             {activity.data && <Activity data={activity.data} />}
             {evidence.error && <p className="alert">{evidence.error}</p>}
             {evidence.data && <EvidencePanel data={evidence.data} />}
+            <ChatPanel projectId={id} ready={(sources.data?.length ?? 0) > 0 && !running} />
+            <RelatedPanel projectId={id} />
             <section className="sources">
               <h2>Sources{sources.data ? ` (${sources.data.length})` : ""}</h2>
               {sources.error ? (

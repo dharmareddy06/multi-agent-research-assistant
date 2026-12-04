@@ -21,8 +21,12 @@ ResearchPilot AI is being built to turn a complex question into a research repor
 
 - Sign in to an account you were invited to. Each account sees only its own questions and documents.
 - Research runs in a background worker. If it stops mid-run, the next worker continues from the last finished step.
-- See your success rate, run time, tokens and per-agent failures and retries on the home page.
-- Save questions with a research depth, source limit and date range.
+- See your success rate, run time, tokens, report ratings and per-agent failures and retries on the home page.
+- Ask follow-up questions about a finished question. Answers come only from its saved sources, with checked quotes.
+- See related findings from your earlier questions, labelled with the date they were checked and never mixed into a new report.
+- Rate each report and say what should be better.
+- Change your password or sign out everywhere on the Settings page.
+- Save questions with a research depth, source limit, date range and allowed kinds of websites.
 - Plan research tasks with Groq, including dependencies between tasks.
 - Run up to three web researchers in parallel. A failed task skips only the tasks that depend on it.
 - Upload PDF, DOCX, TXT and MD files, and research them alone or together with the web.
@@ -167,6 +171,13 @@ With the backend running, interactive documentation is at http://localhost:8000/
 | POST | `/api/documents/upload` | Upload a document |
 | GET | `/api/documents` | List documents |
 | DELETE | `/api/documents/{id}` | Delete a document no question uses |
+| GET | `/api/research/{id}/conversation` | Your questions and answers about this research |
+| POST | `/api/research/{id}/conversation/messages` | Ask a question, answered from this research's sources |
+| DELETE | `/api/research/{id}/conversation` | Clear the conversation |
+| GET | `/api/research/{id}/related` | Checked findings from your other questions |
+| GET, POST | `/api/research/{id}/feedback` | Your rating of the latest report |
+| POST | `/api/auth/password` | Change your password and sign out other browsers |
+| POST | `/api/auth/logout-all` | Sign out everywhere |
 | GET | `/api/metrics` | Your runs and agents: success, time, tokens, failures, retries |
 | GET | `/api/system/status` | Check connections |
 | POST | `/api/system/llm-test` | Make one small language model call |
@@ -266,7 +277,9 @@ Edited and rewritten sections must pass the same check. PDF export uses the brow
 - The first run downloads about 200 MB of models. Indexing many pages can take several minutes on a small computer.
 - Scanned PDFs have no text and need OCR first. DOCX files have no page numbers.
 - The citation check can only compare numbers and citations. It cannot tell whether a sentence matches the meaning of the claim it cites: that is the reviewer's job, and it can miss things.
-- There is no report feedback yet.
+- Follow-up answers and earlier findings are found by meaning, so a loosely related finding can appear, and a relevant one can be missed.
+- PDF export uses the browser's print dialog: there is no server-side PDF.
+- Feedback belongs to one report version, so running the research again starts without ratings.
 - In real runs the reviewer has so far never approved a report: it still finds wording that is stronger than single-source evidence. Such reports finish as "completed with limitations" and list the unresolved issues.
 - A paragraph needs attribution only once for all its partly supported claims, so one sentence in it can still sound more certain than its source.
 - Sources that copy one another count as independent if their publishers differ.

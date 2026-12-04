@@ -1,9 +1,12 @@
 import type {
   Activity,
+  ChatMessage,
   LLMTest,
   Metrics,
   ResearchCreate,
+  RelatedFinding,
   Report,
+  ReportFeedback,
   ResearchDocument,
   ResearchProject,
   Source,
@@ -53,6 +56,33 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+  logoutAll: () => request<void>("/api/auth/logout-all", { method: "POST" }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("/api/auth/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+  conversation: (id: string, signal?: AbortSignal) =>
+    request<ChatMessage[]>(`/api/research/${encodeURIComponent(id)}/conversation`, { signal }),
+  ask: (id: string, content: string) =>
+    request<ChatMessage[]>(`/api/research/${encodeURIComponent(id)}/conversation/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    }),
+  clearConversation: (id: string) =>
+    request<void>(`/api/research/${encodeURIComponent(id)}/conversation`, { method: "DELETE" }),
+  related: (id: string, signal?: AbortSignal) =>
+    request<RelatedFinding[]>(`/api/research/${encodeURIComponent(id)}/related`, { signal }),
+  feedback: (id: string, signal?: AbortSignal) =>
+    request<ReportFeedback | null>(`/api/research/${encodeURIComponent(id)}/feedback`, { signal }),
+  giveFeedback: (id: string, rating: number, comment: string) =>
+    request<ReportFeedback>(`/api/research/${encodeURIComponent(id)}/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rating, comment }),
+    }),
   status: (signal?: AbortSignal) => request<SystemStatus>("/api/system/status", { signal }),
   projects: (signal?: AbortSignal) => request<ResearchProject[]>("/api/research", { signal }),
   create: (data: ResearchCreate) =>
